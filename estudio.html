@@ -104,6 +104,7 @@ const STEPS=[
 
 // ================= ESTADO =================
 const S={proj:null,done:{},track:null};
+let AUTO=false,autoT=null;
 try{const sv=JSON.parse(localStorage.getItem("vila_cesar")||"null");if(sv&&sv.proj)Object.assign(S,sv)}catch(e){}
 function save(){try{localStorage.setItem("vila_cesar",JSON.stringify(S))}catch(e){}}
 
@@ -250,8 +251,6 @@ function drawHouse(b){const x=b.x*T,y=b.y*T,w=5*T,h=4*T;
  // porta
  px(x+36,y+44,11,20,"#7a4a2a");px(x+37,y+45,9,18,"#9c6238");px(x+44,y+54,1,2,"#ffcc33");
  // placa
- m.font="bold 7px monospace";m.fillStyle="#fff";m.textAlign="center";
- const tw=m.measureText(b.nome).width+6;px(x+w/2-tw/2,y-6,tw,9,"rgba(20,26,38,.85)");m.fillStyle="#fff";m.fillText(b.nome,x+w/2,y+1);
 }
 function renderMap(){for(let j=0;j<MH;j++)for(let i=0;i<MW;i++)drawTile(i,j);
  BUILD.forEach(drawHouse);
@@ -270,6 +269,7 @@ addEventListener("keydown",e=>{
  const k=e.key.toLowerCase();keys[k]=true;
  if(k===" "||k==="e"||k==="enter"){e.preventDefault();interact()}
  if(/^f[1-8]$/.test(k)){e.preventDefault();const n=NPCS[+k.slice(1)-1];if(n)goTalk(n)}
+ if(k==="m")setAuto(!AUTO);
  if(k==="q")document.getElementById("quest").classList.toggle("open");
 });
 addEventListener("keyup",e=>{keys[e.key.toLowerCase()]=false});
@@ -310,7 +310,7 @@ function step(dt){
  // input
  let dx=0,dy=0;
  if(keys["arrowup"]||keys["w"]||padDir.up)dy=-1;else if(keys["arrowdown"]||keys["s"]||padDir.down)dy=1;else if(keys["arrowleft"]||keys["a"]||padDir.left)dx=-1;else if(keys["arrowright"]||keys["d"]||padDir.right)dx=1;
- if(dx||dy){path=null;pendingTalk=null}
+ if(dx||dy){path=null;pendingTalk=null;if(AUTO)setAuto(false)}
  if(!P.moving&&!dialogOpen){
   if(!dx&&!dy&&path&&path.length){const [nx,ny]=path.shift();dx=nx-P.x;dy=ny-P.y}
   if(dx||dy){P.dir=dx>0?"right":dx<0?"left":dy>0?"down":"up";
@@ -346,13 +346,25 @@ function draw(){
   cx.fillStyle="rgba(0,0,0,.2)";cx.beginPath();cx.ellipse(ox+6,oy+16,5,2,0,0,7);cx.fill();
   const tmp=sprite(e.c,e.dir,e.frame||0,npc?ACC[e.acc]:null);cx.drawImage(tmp,ox,oy-2);
   // nome
-  const name=npc?e.nome:"Você";cx.font="bold 5px monospace";cx.textAlign="center";
-  const w=cx.measureText(name).width+4;cx.fillStyle="rgba(0,0,0,.5)";cx.fillRect(ox+6-w/2,oy-10,w,7);
-  cx.fillStyle=npc?"#fff":"#ffe08a";cx.fillText(name,ox+6,oy-4.5);
   // indicador de missão
-  if(npc){const nxt=nextStep();if(nxt&&nxt.id===e.id){const b=Math.sin(tm*5)*1.5;cx.fillStyle="#ffcc33";cx.fillRect(ox+5,oy-20+b,2,5);cx.fillRect(ox+5,oy-14+b,2,2)}}
+  if(npc){const nxt=nextStep();if(nxt&&nxt.id===e.id){const b=Math.sin(tm*5)*1.5;cx.fillStyle="#ffcc33";cx.fillRect(ox+5,oy-27+b,2,5);cx.fillRect(ox+5,oy-21+b,2,2)}}
  });
+ // ---- nomes nítidos (em resolução de tela) ----
+ cx.setTransform(1,0,0,1,0,0);const dpr=devicePixelRatio||1;
+ const sx=wx=>Math.round((wx-cam.x)*SC),sy=wy=>Math.round((wy-cam.y)*SC);
+ BUILD.forEach(b=>{pill(b.nome,sx(b.x*T+40),sy(b.y*T)-4*dpr,b.roof,"#fff",13*dpr,true)});
+ ents.forEach(({e,npc})=>{const X=sx(e.px+8),Y=sy(e.py-12);
+  if(npc){pill(e.nome,X,Y,e.c.shirt,"#fff",12*dpr,false);const r=e.cargo.split(" · ")[0];pill(r,X,Y+15*dpr,"rgba(15,20,32,.82)","#ffe2a8",9.5*dpr,false)}
+  else pill("Você",X,Y,"#ffcc33","#2b1d16",12*dpr,false)});
 }
+function rr2(x,y,w,h,r){cx.beginPath();cx.moveTo(x+r,y);cx.arcTo(x+w,y,x+w,y+h,r);cx.arcTo(x+w,y+h,x,y+h,r);cx.arcTo(x,y+h,x,y,r);cx.arcTo(x,y,x+w,y,r);cx.closePath()}
+function pill(txt,x,y,bg,fg,fs,sign){cx.font=`700 ${fs}px "Trebuchet MS","Segoe UI",Verdana,sans-serif`;cx.textAlign="center";cx.textBaseline="middle";
+ const w=cx.measureText(txt).width+fs*1.1,h=fs*1.55,x0=x-w/2,y0=y-h/2,dpr=devicePixelRatio||1;
+ cx.fillStyle="rgba(0,0,0,.28)";rr2(x0,y0+2*dpr,w,h,h/2);cx.fill();
+ cx.fillStyle=bg;rr2(x0,y0,w,h,sign?5*dpr:h/2);cx.fill();
+ cx.lineWidth=1.5*dpr;cx.strokeStyle="rgba(255,255,255,.55)";cx.stroke();
+ cx.lineWidth=3*dpr;cx.strokeStyle="rgba(0,0,0,.35)";cx.lineJoin="round";if(fg==="#fff")cx.strokeText(txt,x,y+.5*dpr);
+ cx.fillStyle=fg;cx.fillText(txt,x,y+.5*dpr)}
 const spCache={};
 function sprite(c,dir,frame,acc){const k=JSON.stringify(c)+dir+frame+(acc?acc.name||acc.toString().length:"");if(spCache[k])return spCache[k];
  const s=document.createElement("canvas");s.width=12;s.height=19;const x=s.getContext("2d");drawChar(x,0,2,c,dir,frame,acc);spCache[k]=s;return s}
@@ -370,13 +382,14 @@ function renderQuest(){const ol=document.getElementById("qlist");const nx=nextSt
  ol.innerHTML=STEPS.map(s=>`<li class="${S.done[s.id]?"ok":nx&&nx.id===s.id?"now":""}">${s.txt}</li>`).join("");
  document.getElementById("qproj").innerHTML=S.proj?`🎬 Projeto: <b>${S.proj.tema}</b>`:"Nenhum projeto ainda.";
  const hb=document.getElementById("hotbar");hb.innerHTML="";NPCS.forEach((n,i)=>{const b=document.createElement("button");b.innerHTML=`<span class="k">F${i+1} </span>${n.nome}`;b.title=n.cargo;if(S.done[n.id])b.className="done";b.onclick=()=>goTalk(n);hb.appendChild(b)});
+ const ab=document.createElement("button");ab.id="autoBtn";ab.textContent=AUTO?"⏸ Parar":"🤖 Auto";if(AUTO)ab.className="done";ab.title="Modo automático (M)";ab.onclick=()=>setAuto(!AUTO);hb.prepend(ab);
  const qb=document.createElement("button");qb.textContent="📜";qb.title="Missão (Q)";qb.onclick=()=>document.getElementById("quest").classList.toggle("open");hb.appendChild(qb);
 }
 renderQuest();
 
 const dlg=document.getElementById("dlg"),body=document.getElementById("dlgBody");
 document.getElementById("dClose").onclick=closeDlg;
-function closeDlg(){dlg.classList.remove("on");dialogOpen=false;try{speechSynthesis.cancel()}catch(e){}}
+function closeDlg(fromAuto){if(!fromAuto&&AUTO)setAuto(false);dlg.classList.remove("on");dialogOpen=false;try{speechSynthesis.cancel()}catch(e){}}
 function openDlg(n,html){dialogOpen=true;for(const k in keys)keys[k]=false;for(const k in padDir)padDir[k]=false;
  document.getElementById("dName").textContent=n.nome;document.getElementById("dRole").textContent=n.cargo||"";
  const f=document.getElementById("face").getContext("2d");f.clearRect(0,0,16,22);if(n.c)drawChar(f,2,4,n.c,"down",0,ACC[n.acc]);
@@ -387,8 +400,7 @@ const needProj=n=>`<p class="say">Opa! Ainda não tem roteiro. Fala primeiro com
 function bindGo(){body.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>{closeDlg();goTalk(NPCS.find(n=>n.id===b.dataset.go))})}
 
 const ROLE={
- rot(n){const pick=()=>{const pool=TOPICS.filter(t=>!S.proj||t.tema!==S.proj.tema);const t=pool[Math.random()*pool.length|0];
-   S.proj={tema:t.tema,lugar:t.lugar,tag:t.tag,cenas:buildScript(t)};S.done={};S.track=null;save();mark("rot");log("Rita",`Nova ideia: <b>${t.tema}</b>!`);ROLE.rot(n)};
+ rot(n){const pick=()=>{newIdea();mark("rot");ROLE.rot(n)};
   let h=`<p class="say">Sou a Rita! Eu caço as ideias e escrevo o roteiro de 1 minuto: gancho forte no começo, fatos no meio e chamada no final.</p>`;
   if(S.proj){h+=`<div class="card"><b>🎬 ${esc(S.proj.tema)}</b> <span class="muted">· ${esc(S.proj.lugar)} · • ${S.proj.tag}</span></div><p class="muted">Edite o roteiro à vontade (uma cena por linha):</p><textarea id="scr">${esc(S.proj.cenas.map(c=>c.txt).join("\n"))}</textarea>`}
   h+=`<div class="acts"><button class="main" id="idea">💡 ${S.proj?"Outra ideia":"Me dá uma ideia"}</button>${S.proj?`<button id="savescr">💾 Salvar roteiro</button><button data-go="pes">Próximo: Prof. Zé →</button>`:""}</div>`;
@@ -434,25 +446,45 @@ const ROLE={
   <div class="acts"><button data-go="soc">Próximo: Gabi →</button></div>`);
   body.querySelectorAll("[data-tr]").forEach(b=>b.onclick=()=>{S.track=TRACKS[+b.dataset.tr].nome;save();mark("mus");log("DJ Beto",`Trilha: ${S.track} 🎵`);ROLE.mus(n)});bindGo()},
  soc(n){if(!S.proj)return openDlg(n,needProj()),bindGo();
-  const tg=S.proj.tag.toLowerCase().replace(/[^a-zà-ú]/g,"");
-  const cap=`${S.proj.cenas[0].txt} 🤯\n\n${S.proj.cenas.slice(2,5).map(c=>"👉 "+c.txt).join("\n")}\n\nVocê sabia disso? Comenta aqui 👇 e segue pra mais curiosidades do Brasil! 🇧🇷${S.track?`\n\n🎵 "${S.track}" – Kevin MacLeod (incompetech.com) | CC BY 4.0`:""}\n\n#curiosidades #brasil #${tg} #vocesabia #fyp #viral #reels #explorar`;
-  openDlg(n,`<p class="say">Gabi aqui! Eu escrevo a legenda e cuido da postagem. Copia e cola:</p><textarea id="cap">${esc(cap)}</textarea>
+  const cap=buildCaption();openDlg(n,`<p class="say">Gabi aqui! Eu escrevo a legenda e cuido da postagem. Copia e cola:</p><textarea id="cap">${esc(cap)}</textarea>
   <div class="acts"><button class="main" id="cp">📋 Copiar legenda</button><button id="ok">✔ Postado!</button></div>
   <div class="card"><b>Dicas da Gabi</b><br>• Melhor horário: 12h ou 19h–21h<br>• Responde os comentários na primeira hora<br>• Marca quem aparece no vídeo (com autorização)<br>• Coloca a capa com o título grande</div>`);
-  body.querySelector("#cp").onclick=async()=>{const ta=body.querySelector("#cap");try{await navigator.clipboard.writeText(ta.value);log("Gabi","Legenda copiada 📋")}catch(e){ta.select();document.execCommand("copy");log("Gabi","Legenda copiada 📋")}};
+  bindCopy();
   body.querySelector("#ok").onclick=()=>{mark("soc");log("Gabi","Post no ar! 🚀")};},
  chefe(n){const nx=nextStep();const feitos=STEPS.filter(s=>S.done[s.id]).length;
   openDlg(n,`<p class="say">Bem-vindo à César Produções! Aqui cada um da equipe faz uma parte do vídeo. Você é o produtor: passa em cada um, na ordem da missão.</p>
   <div class="card"><b>Progresso:</b> ${feitos}/${STEPS.length} ${S.proj?`· projeto "${esc(S.proj.tema)}"`:""}<div class="bar" style="width:${feitos/STEPS.length*100}%;margin-top:6px"></div></div>
   <div class="card"><b>A equipe</b><br>${NPCS.filter(x=>x.id!=="chefe").map(x=>`• <b>${x.nome}</b>: ${x.cargo}`).join("<br>")}</div>
-  <div class="acts">${nx?`<button class="main" data-go="${nx.id}">Ir pro próximo passo →</button>`:`<button class="main" id="novo">🎬 Começar novo vídeo</button>`}<a href="index.html" class="muted" style="align-self:center;margin-left:6px">← voltar ao site</a></div>
-  <p class="muted">Controles: setas/WASD andam · Espaço ou E conversa · F1–F8 chamam a equipe · toque no mapa pra andar.</p>`);
-  const nv=body.querySelector("#novo");if(nv)nv.onclick=()=>{S.proj=null;S.done={};S.track=null;save();renderQuest();closeDlg();goTalk(NPCS[0])};bindGo()},
+  <div class="acts"><button class="main" id="auto">🤖 Fazer tudo no automático</button>${nx?`<button data-go="${nx.id}">Ir pro próximo passo →</button>`:`<button id="novo">🎬 Começar novo vídeo</button>`}<a href="index.html" class="muted" style="align-self:center;margin-left:6px">← voltar ao site</a></div>
+  <p class="muted">Controles: M liga o automático · setas/WASD andam · Espaço ou E conversa · F1–F8 chamam a equipe · toque no mapa pra andar.</p>`);
+  body.querySelector("#auto").onclick=()=>{closeDlg();setAuto(true)};const nv=body.querySelector("#novo");if(nv)nv.onclick=()=>{S.proj=null;S.done={};S.track=null;save();renderQuest();closeDlg();goTalk(NPCS[0])};bindGo()},
 };
-function openNpc(n){ROLE[n.id](n)}
+function buildCaption(){const tg=S.proj.tag.toLowerCase().replace(/[^a-zà-ú]/g,"");
+ return `${S.proj.cenas[0].txt} 🤯\n\n${S.proj.cenas.slice(2,5).map(c=>"👉 "+c.txt).join("\n")}\n\nVocê sabia disso? Comenta aqui 👇 e segue pra mais curiosidades do Brasil! 🇧🇷${S.track?`\n\n🎵 "${S.track}" – Kevin MacLeod (incompetech.com) | CC BY 4.0`:""}\n\n#curiosidades #brasil #${tg} #vocesabia #fyp #viral #reels #explorar`}
+function bindCopy(){const b=body.querySelector("#cp");if(b)b.onclick=async()=>{const ta=body.querySelector("#cap");try{await navigator.clipboard.writeText(ta.value);log("Gabi","Legenda copiada 📋")}catch(e){ta.select();try{document.execCommand("copy")}catch(_){};log("Gabi","Legenda selecionada: é só copiar 📋")}}}
+function newIdea(){const pool=TOPICS.filter(t=>!S.proj||t.tema!==S.proj.tema);const t=pool[Math.random()*pool.length|0];
+ S.proj={tema:t.tema,lugar:t.lugar,tag:t.tag,cenas:buildScript(t)};S.done={};S.track=null;save();log("Rita",`Nova ideia: <b>${t.tema}</b>!`)}
+// ===== MODO AUTOMÁTICO =====
+const AUTO_SAY={rot:"Achei a ideia e escrevi o roteiro! ✍️",pes:"Fatos separados pra conferir 📚",loc:"Ritmo da narração aprovado 🎙️",des:"Cenas 3D planejadas 🎨",edi:"Timeline montada ✂️",mus:"Trilha escolhida 🎵",soc:"Legenda pronta 📱"};
+function setAuto(on){AUTO=on;clearTimeout(autoT);const b=document.getElementById("autoBtn");if(b){b.textContent=on?"⏸ Parar":"🤖 Auto";b.classList.toggle("done",on)}
+ if(on){log("César","Modo automático ligado! A equipe trabalha sozinha 🤖");if(!nextStep()){S.proj=null;S.done={};S.track=null}if(!S.proj)newIdea();renderQuest();autoRun()}}
+function autoRun(){if(!AUTO)return;const nx=nextStep();if(!nx){setAuto(false);openPack();return}
+ const n=NPCS.find(x=>x.id===nx.id);if(dialogOpen)closeDlg(true);goTalk(n);
+ autoT=setTimeout(()=>{if(AUTO&&!dialogOpen&&!pendingTalk){goTalk(n)}},4000)}
+function autoStep(n){if(!AUTO)return;
+ if(n.id==="mus"&&!S.track){const mood=/superação|capital|teatro/i.test(S.proj.tema)?0:/ilha|pororoca|encontro/i.test(S.proj.tema)?2:1;S.track=TRACKS[mood].nome;save()}
+ log(n.nome,AUTO_SAY[n.id]||"Feito!");mark(n.id);closeDlg(true);autoT=setTimeout(autoRun,350)}
+function openPack(){let t=0;const rows=S.proj.cenas.map(c=>{const d=secs(c.txt),a=t;t+=d;return `<div class="scene"><div class="t">${a.toFixed(1)}s</div><div><b>${esc(c.nome)}</b> · <span class="muted">${esc(c.txt)}</span></div></div>`}).join("");
+ openDlg(NPCS.find(x=>x.id==="chefe"),`<p class="say">Pronto, produtor! A equipe fez tudo sozinha. Aqui está o pacote do vídeo <b>"${esc(S.proj.tema)}"</b>:</p>
+ <div class="card"><b>🎬 Roteiro e timeline (${Math.round(t)} s)</b>${rows}</div>
+ <div class="card"><b>🎵 Trilha:</b> ${esc(S.track||"-")} · Kevin MacLeod<br><b>🎨 Estilo:</b> fundo creme, objetos 3D de massinha, • ${esc(S.proj.tag)}<br><b>📚 Lembrete do Prof. Zé:</b> confira os fatos antes de postar!</div>
+ <p class="muted">Legenda da Gabi:</p><textarea id="cap">${esc(buildCaption())}</textarea>
+ <div class="acts"><button class="main" id="cp">📋 Copiar legenda</button><button id="again">🤖 Fazer outro no automático</button></div>`);
+ bindCopy();body.querySelector("#again").onclick=()=>{closeDlg();setAuto(true)}}
+function openNpc(n){ROLE[n.id](n);if(AUTO&&n.id!=="chefe"){clearTimeout(autoT);autoT=setTimeout(()=>autoStep(n),1700)}}
 
 log("Sistema","Bem-vindo à <b>Vila César Produções</b>!");
-log("César","Fala comigo (F8) ou com a Rita (F1) pra começar um vídeo.");
+log("César","Aperta <b>🤖 Auto</b> (ou M) e a equipe faz o vídeo sozinha! Ou fala com a Rita (F1).");
 log("Dica","Ande com as setas/WASD ou toque no mapa. Espaço conversa.");
 checkPlace();
 })();
