@@ -167,6 +167,7 @@ const BUILD=[
  {x:6, y:20,roof:"#d94f6b",nome:"Rádio da Vila"},
  {x:14,y:20,roof:"#e0b23a",nome:"Biblioteca"},
  {x:25,y:20,roof:"#35a7b0",nome:"Central Social"},
+ {x:33,y:19,roof:"#1f3b73",nome:"Delegacia"},
 ];
 BUILD.forEach(b=>rect(b.x,b.y,5,4,"H"));
 // placas
@@ -216,6 +217,7 @@ const ACC={
  boina:(x,o,oy,d)=>{x.fillStyle="#2e7d4f";x.fillRect(o+2,oy,9,2);x.fillRect(o+9,oy-1,2,1)},
  coroa:(x,o,oy,d)=>{x.fillStyle="#ffcc33";x.fillRect(o+3,oy-1,6,2);x.fillRect(o+3,oy-2,1,1);x.fillRect(o+6,oy-2,1,1);x.fillRect(o+8,oy-2,1,1)},
  celular:(x,o,oy,d)=>{if(d==="up")return;x.fillStyle="#111";x.fillRect(o+9,oy+9,2,3);x.fillStyle="#6cf";x.fillRect(o+9,oy+10,2,1)},
+ quepe:(x,o,oy,d)=>{x.fillStyle="#16203a";x.fillRect(o+2,oy-1,8,3);if(d!=="up")x.fillRect(o+1,oy+2,10,1);x.fillStyle="#ffcc33";x.fillRect(o+5,oy,2,1)},
  livro:(x,o,oy,d)=>{if(d==="up")return;x.fillStyle="#8b3a3a";x.fillRect(o+2,oy+9,3,3);x.fillStyle="#fff";x.fillRect(o+3,oy+10,1,1)},
 };
 
@@ -229,13 +231,15 @@ const NPCS=[
  {id:"pes",nome:"Prof. Zé",cargo:"Pesquisador · checa os fatos",x:16,y:24,c:{hair:"#ddd",skin:"#d9a27a",shirt:"#e0b23a",pants:"#5a4a3a"},acc:"livro"},
  {id:"soc",nome:"Gabi",cargo:"Social media · legenda e post",x:27,y:24,c:{hair:"#5a2d82",skin:"#8d5a3b",shirt:"#35a7b0",pants:"#2b2b3b"},acc:"celular"},
  {id:"chefe",nome:"César",cargo:"Chefe · diretor da produção",x:11,y:18,c:{hair:"#1b1b1b",skin:"#a86b45",shirt:"#1d2433",pants:"#1b1b1b"},acc:"coroa"},
+ {id:"pol",nome:"Sgt. Lima",cargo:"Polícia · ordem na vila",x:35,y:23,c:{hair:"#222",skin:"#c68a5e",shirt:"#1f3b73",pants:"#16203a"},acc:"quepe"},
 ];
 NPCS.forEach(n=>{n.dir="down";n.home={x:n.x,y:n.y};n.px=n.x*T;n.py=n.y*T;n.t=Math.random()*5});
 // ===== BRINCADEIRAS =====
-const PLAYS={rot:"corda",loc:"danca",edi:"bola",mus:"bola",des:"pega",soc:"pega",pes:"passeio",chefe:"passeio"};
+const PLAYS={rot:"corda",loc:"danca",edi:"bola",mus:"bola",des:"pega",soc:"pega",pes:"passeio",chefe:"bola",pol:"patrulha"};
 NPCS.forEach(n=>n.play=PLAYS[n.id]);
-const BOLA={edi:{x:18,y:17,face:"right"},mus:{x:25,y:17,face:"left"}},PEGA={x:34,y:19,r:3};
-const ball={t:0,from:"edi"};let chaser="des";
+const BOLA={edi:{x:18,y:17,face:"right"},mus:{x:25,y:17,face:"left"},chefe:{x:21,y:14,face:"down"}},PEGA={x:12,y:28,r:3};
+const CELL=[[38,20],[39,20],[38,21],[39,21]],GATE={x:38,y:22};
+const ball={t:0,from:"edi",to:"mus"};let chaser="des";
 const free=(x,y,n)=>!blocked(x,y,n)&&!(x===P.x&&y===P.y);
 const dist=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y);
 const PLAY={
@@ -253,8 +257,29 @@ const PLAY={
    if(best&&dist(n,other)<4)n.path=(nbfs(n.x,n.y,best[0],best[1])||[]).slice(0,2)}},
 };
 function playing(){return !AUTO&&!sleeping()}
-function ballReady(){return NPCS.filter(n=>n.play==="bola").every(n=>{const s=BOLA[n.id];return n.x===s.x&&n.y===s.y&&!n.moving})}
-function ballStep(dt){if(!ballReady()){ball.t=0;return}ball.t+=dt/1.1;if(ball.t>=1){ball.t=0;ball.from=ball.from==="edi"?"mus":"edi"}}
+// ===== POLÍCIA =====
+const POL=()=>NPCS.find(x=>x.id==="pol");const wantedQ=[];
+const fmt=ms=>{const s=Math.max(0,Math.ceil(ms/1000));return Math.floor(s/60)+":"+String(s%60).padStart(2,"0")};
+function infraction(n,why){if(!n||n.id==="pol"||n.wanted||n.jailUntil)return;n.wanted=true;n.why=why;wantedQ.push(n);
+ log("🚨 Polícia",`<b>${n.nome}</b> ${why}! O Sgt. Lima tá indo lá…`)}
+function police(n){const t=n.target;
+ if(!t){const nx=wantedQ.shift();if(nx){n.target=nx;n.phase="chase";n.siren=true;return}
+  n.siren=false;if(sleeping()){if((n.x!==n.home.x||n.y!==n.home.y)&&n.t<0){n.t=1;n.path=nbfs(n.x,n.y,n.home.x,n.home.y)}return}
+  PLAY.passeio(n);return}
+ if(n.phase==="chase"){if(dist(n,t)===1&&!t.moving){t.wanted=false;t.jailUntil=Date.now()+120000;t.path=null;n.phase="escort";
+   log("🚨 Polícia",`${t.nome} foi preso por 2 minutos ⛓ (${t.why})`);return}
+  if(n.t<0){n.t=.35;n.path=(nbfs(n.x,n.y,t.x,t.y,true)||[]).slice(0,2)}return}
+ if(n.phase==="escort"){const inCell=CELL.some(([x,y])=>t.x===x&&t.y===y);
+  if(inCell||!t.jailUntil){if(n.x!==GATE.x||n.y!==GATE.y){if(n.t<0){n.t=.6;n.path=nbfs(n.x,n.y,GATE.x,GATE.y)}return}n.dir="up";n.target=null;n.siren=false;return}
+  if(dist(n,t)>2&&n.t<0){n.t=.5;n.path=(nbfs(n.x,n.y,t.x,t.y,true)||[]).slice(0,2)}}}
+function jail(n){if(Date.now()>=n.jailUntil){n.jailUntil=0;log("🚨 Polícia",`${n.nome} foi solto. Comporta aí, hein! 😅`);n.path=nbfs(n.x,n.y,n.home.x,n.home.y);return}
+ const inCell=CELL.some(([x,y])=>n.x===x&&n.y===y);if(inCell){n.dir="down";return}
+ if(n.t<0){n.t=.5;const c=CELL.find(([x,y])=>free(x,y,n));if(c)n.path=nbfs(n.x,n.y,c[0],c[1])}}
+
+function ballStep(dt){if(!ballReady()){ball.t=0;return}ball.t+=dt/1.1;if(ball.t>=1){ball.t=0;const kicker=ball.to;
+  const opts=Object.keys(BOLA).filter(k=>k!==kicker);ball.from=kicker;ball.to=opts[Math.random()*opts.length|0];
+  if(Math.random()<.025){const n=NPCS.find(x=>x.id===kicker);infraction(n,"chutou a bola na janela da Biblioteca 💥")}}}
+function ballReady(){return NPCS.filter(n=>n.play==="bola").every(n=>{const s=BOLA[n.id];return n.x===s.x&&n.y===s.y&&!n.moving&&!n.wanted&&!n.jailUntil})}
 
 // jogador
 const P={x:21,y:19,px:21*T,py:19*T,dir:"up",moving:false,tx:21,ty:19,frame:0,anim:0,c:{hair:"#5a3a22",skin:"#b97a52",shirt:"#f7f7f7",pants:"#3355aa"}};
@@ -296,6 +321,9 @@ function drawHouse(b){const x=b.x*T,y=b.y*T,w=5*T,h=4*T;
 }
 function renderMap(){for(let j=0;j<MH;j++)for(let i=0;i<MW;i++)drawTile(i,j);
  BUILD.forEach(drawHouse);
+ {const x=38*T,y=20*T;px(x,y,2*T,2*T,"#b9b2a6");for(let i=0;i<2*T;i+=4)px(x,y+i,2*T,1,"#a39b8d");
+  px(x-1,y-2,2*T+2,2,"#3a3f4a");px(x-1,y+2*T,2*T+2,2,"#3a3f4a");px(x-1,y-2,2,2*T+4,"#3a3f4a");px(x+2*T-1,y-2,2,2*T+4,"#3a3f4a");
+  m.font="bold 6px monospace";m.fillStyle="#fff";m.textAlign="center";px(x+6,y-9,20,7,"#7a1f1f");m.fillStyle="#fff";m.fillText("CELA",x+16,y-3.5)}
  for(let j=0;j<MH;j++)for(let i=0;i<MW;i++)if(map[j][i]==="T")drawTree(i,j);}
 renderMap();
 
@@ -311,7 +339,7 @@ addEventListener("keydown",e=>{
  if(dialogOpen){if(e.key==="Escape")closeDlg();return}
  const k=e.key.toLowerCase();keys[k]=true;
  if(k===" "||k==="e"||k==="enter"){e.preventDefault();interact()}
- if(/^f[1-8]$/.test(k)){e.preventDefault();const n=NPCS[+k.slice(1)-1];if(n)goTalk(n)}
+ if(/^f[1-9]$/.test(k)){e.preventDefault();const n=NPCS[+k.slice(1)-1];if(n)goTalk(n)}
  if(k==="m")setAuto(!AUTO);
  if(k==="h")openDay();
  if(k==="q")document.getElementById("quest").classList.toggle("open");
@@ -373,11 +401,15 @@ function step(dt){
  // NPCs: trabalham, brincam ou dormem
  const play=playing();
  NPCS.forEach(n=>{n.t-=dt;
-  if(n.moving){const gx=n.x*T,gy=n.y*T,sp=(play&&n.play==="pega"?48:32)*dt;n.px+=Math.sign(gx-n.px)*Math.min(sp,Math.abs(gx-n.px));n.py+=Math.sign(gy-n.py)*Math.min(sp,Math.abs(gy-n.py));n.anim=(n.anim||0)+dt;n.frame=(Math.floor(n.anim*6)%2)+1;if(n.px===gx&&n.py===gy){n.moving=false;n.frame=0}return}
+  if(n.moving){const gx=n.x*T,gy=n.y*T,sp=((play&&n.play==="pega")||(n.id==="pol"&&n.target)?50:32)*dt;n.px+=Math.sign(gx-n.px)*Math.min(sp,Math.abs(gx-n.px));n.py+=Math.sign(gy-n.py)*Math.min(sp,Math.abs(gy-n.py));n.anim=(n.anim||0)+dt;n.frame=(Math.floor(n.anim*6)%2)+1;if(n.px===gx&&n.py===gy){n.moving=false;n.frame=0}return}
   if(dialogOpen||n===pendingTalk)return;
   if(n.path&&n.path.length){const [nx,ny]=n.path[0];
    if(blocked(nx,ny,n)||(nx===P.x&&ny===P.y)||(nx===P.tx&&ny===P.ty)){n.wait=(n.wait||0)+dt;if(n.wait>1.2){n.path=null;n.wait=0}return}
-   n.wait=0;n.path.shift();n.dir=nx>n.x?"right":nx<n.x?"left":ny>n.y?"down":"up";n.x=nx;n.y=ny;n.moving=true;return}
+   n.wait=0;n.path.shift();n.dir=nx>n.x?"right":nx<n.x?"left":ny>n.y?"down":"up";n.x=nx;n.y=ny;n.moving=true;
+   if(map[ny][nx]==="f"&&play&&n.id!=="pol"&&!n.jailUntil&&Math.random()<.2)infraction(n,"pisou nas flores do jardim 🌷");return}
+  if(n.id==="pol"){police(n);return}
+  if(n.jailUntil){jail(n);return}
+  if(n.wanted){n.dir="down";return}
   if(!play){ // trabalho ou sono: volta pra casa
    if((n.x!==n.home.x||n.y!==n.home.y)&&n.t<0){n.t=1;n.path=nbfs(n.x,n.y,n.home.x,n.home.y)}
    else if(n.x===n.home.x&&n.y===n.home.y&&!sleeping())n.dir="down";return}
@@ -401,16 +433,18 @@ function draw(){
   if(pl&&e.play==="corda"&&dist(e,e.home)===0){const ph=(tm*1.6)%1;hop=Math.max(0,Math.sin(ph*Math.PI*2))*4;
    cx.strokeStyle="#f6c343";cx.lineWidth=1;cx.beginPath();const up=Math.cos(ph*Math.PI*2);cx.moveTo(ox,oy+9);cx.quadraticCurveTo(ox+6,oy+9-up*16,ox+12,oy+9);cx.stroke()}
   if(pl&&e.play==="danca"&&dist(e,e.home)<=1){hop=Math.abs(Math.sin(tm*7))*2.5;cx.fillStyle="#9ad1ff";cx.font="bold 7px monospace";cx.textAlign="left";cx.fillText("♪",ox+12+Math.sin(tm*2)*2,oy-2-((tm*8)%8));cx.fillText("♫",ox-6,oy+2-((tm*6+4)%8))}
+  if(npc&&e.siren){const on=Math.floor(tm*6)%2;cx.fillStyle=on?"#ff3b3b":"#3b7bff";cx.fillRect(ox+3,oy-6,3,2);cx.fillStyle=on?"#3b7bff":"#ff3b3b";cx.fillRect(ox+6,oy-6,3,2)}
   if(pl&&e.tag&&performance.now()-e.tag<900){cx.fillStyle="#ffcc33";cx.font="bold 8px monospace";cx.textAlign="center";cx.fillText("!",ox+6,oy-14)}
   const tmp=sprite(e.c,e.dir,e.frame||0,npc?ACC[e.acc]:null);cx.drawImage(tmp,ox,Math.round(oy-2-hop));
   // nome
   // indicador de missão
   if(npc){const nxt=nextStep();if(nxt&&nxt.id===e.id){const b=Math.sin(tm*5)*1.5;cx.fillStyle="#ffcc33";cx.fillRect(ox+5,oy-27+b,2,5);cx.fillRect(ox+5,oy-21+b,2,2)}}
  });
- if(playing()&&ballReady()){const a=BOLA[ball.from],b=BOLA[ball.from==="edi"?"mus":"edi"],k=ball.t;
-  const bx=(a.x+(b.x-a.x)*k)*T+8,by=(a.y*T+13)-Math.sin(k*Math.PI)*14;
-  cx.fillStyle="rgba(0,0,0,.2)";cx.beginPath();cx.ellipse(bx,a.y*T+16,3,1.2,0,0,7);cx.fill();
+ if(playing()&&ballReady()){const a=BOLA[ball.from],b=BOLA[ball.to],k=ball.t;
+  const gy=(a.y+(b.y-a.y)*k)*T;const bx=(a.x+(b.x-a.x)*k)*T+8,by=(gy+13)-Math.sin(k*Math.PI)*14;
+  cx.fillStyle="rgba(0,0,0,.2)";cx.beginPath();cx.ellipse(bx,gy+16,3,1.2,0,0,7);cx.fill();
   cx.fillStyle="#fff";cx.beginPath();cx.arc(bx,by,2.6,0,7);cx.fill();cx.fillStyle="#222";cx.fillRect(Math.round(bx)-1,Math.round(by)-1,2,2)}
+ {const jx=38*T,jy=20*T-6;cx.fillStyle="rgba(40,44,54,.9)";for(let i=1;i<2*T;i+=4)cx.fillRect(jx+i,jy,1,2*T+6);cx.fillRect(jx,jy,2*T,2);cx.fillRect(jx,jy+T+2,2*T,1)}
  // ---- noite / descanso ----
  const zz=sleeping(),cf=onBreak();
  if(zz){cx.fillStyle="rgba(12,18,48,.5)";cx.fillRect(cam.x,cam.y,VW,VH)}
@@ -422,7 +456,10 @@ function draw(){
  const sx=wx=>Math.round((wx-cam.x)*SC),sy=wy=>Math.round((wy-cam.y)*SC);
  BUILD.forEach(b=>{pill(b.nome,sx(b.x*T+40),sy(b.y*T)-4*dpr,b.roof,"#fff",13*dpr,true)});
  ents.forEach(({e,npc})=>{const X=sx(e.px+8),Y=sy(e.py-12);
-  if(npc){pill(e.nome,X,Y,e.c.shirt,"#fff",12*dpr,false);const r=e.cargo.split(" · ")[0];pill(r,X,Y+15*dpr,"rgba(15,20,32,.82)","#ffe2a8",9.5*dpr,false)}
+  if(npc){pill(e.nome,X,Y,e.c.shirt,"#fff",12*dpr,false);
+   if(e.jailUntil)pill("⛓ preso "+fmt(e.jailUntil-Date.now()),X,Y+15*dpr,"#b3261e","#fff",10*dpr,false);
+   else if(e.wanted)pill("🚨 procurado",X,Y+15*dpr,"#e0b23a","#2b1d16",10*dpr,false);
+   else{const r=e.cargo.split(" · ")[0];pill(r,X,Y+15*dpr,"rgba(15,20,32,.82)","#ffe2a8",9.5*dpr,false)}}
   else pill("Você",X,Y,"#ffcc33","#2b1d16",12*dpr,false)});
 }
 function rr2(x,y,w,h,r){cx.beginPath();cx.moveTo(x+r,y);cx.arcTo(x+w,y,x+w,y+h,r);cx.arcTo(x+w,y+h,x,y+h,r);cx.arcTo(x,y+h,x,y,r);cx.arcTo(x,y,x+w,y,r);cx.closePath()}
@@ -520,6 +557,12 @@ const ROLE={
   <div class="card"><b>Dicas da Gabi</b><br>• Melhor horário: 12h ou 19h–21h<br>• Responde os comentários na primeira hora<br>• Marca quem aparece no vídeo (com autorização)<br>• Coloca a capa com o título grande</div>`);
   bindCopy();
   body.querySelector("#ok").onclick=()=>{mark("soc");log("Gabi","Post no ar! 🚀")};},
+ pol(n){const presos=NPCS.filter(x=>x.jailUntil);
+  openDlg(n,`<p class="say">Sargento Lima, às ordens! Aqui na vila tem regra: quem faz arte vai pra cela por <b>2 minutos</b>.</p>
+  <div class="card"><b>🚨 Infrações</b><br>• Pisar nas flores do jardim 🌷<br>• Chutar a bola na janela 💥<br>• Furar a fila do café ☕</div>
+  <div class="card"><b>⛓ Na cela agora:</b> ${presos.length?presos.map(x=>`${x.nome} (${fmt(x.jailUntil-Date.now())})`).join(", "):"ninguém, tá tudo em paz"}</div>
+  <div class="acts"><button class="main" id="tst">🧪 Fazer um teste</button><button id="sol">🕊️ Soltar todo mundo</button></div>`);
+  body.querySelector("#tst").onclick=()=>{closeDlg();runCmd("teste")};body.querySelector("#sol").onclick=()=>{closeDlg();runCmd("soltar")}},
  chefe(n){const nx=nextStep();const feitos=STEPS.filter(s=>S.done[s.id]).length;
   openDlg(n,`<p class="say">Bem-vindo à César Produções! Aqui cada um da equipe faz uma parte do vídeo. Você é o produtor: passa em cada um, na ordem da missão.</p>
   <div class="card"><b>Progresso:</b> ${feitos}/${STEPS.length} ${S.proj?`· projeto "${esc(S.proj.tema)}"`:""}<div class="bar" style="width:${feitos/STEPS.length*100}%;margin-top:6px"></div></div>
@@ -535,7 +578,7 @@ function newIdea(){const used=usedTemas();const ok=t=>(!S.proj||t.tema!==S.proj.
  S.proj={tema:t.tema,lugar:t.lugar,tag:t.tag,cenas:buildScript(t)};S.done={};S.track=null;save();log("Rita",`Nova ideia: <b>${t.tema}</b>!`)}
 // ===== MODO AUTOMÁTICO =====
 const AUTO_SAY={rot:"Achei a ideia e escrevi o roteiro! ✍️",pes:"Fatos separados pra conferir 📚",loc:"Ritmo da narração aprovado 🎙️",des:"Cenas 3D planejadas 🎨",edi:"Timeline montada ✂️",mus:"Trilha escolhida 🎵",soc:"Legenda pronta 📱"};
-function setAuto(on){if(on&&sleeping()){log("César",SLEEP_MSG);return}AUTO=on;clearTimeout(autoT);const b=document.getElementById("autoBtn");if(b){b.textContent=on?"⏸ Parar":"🤖 Auto";b.classList.toggle("done",on)}
+function setAuto(on){if(on&&sleeping()){log("César",SLEEP_MSG);return}if(on&&S.pausedDay){S.pausedDay=null;save()}AUTO=on;clearTimeout(autoT);const b=document.getElementById("autoBtn");if(b){b.textContent=on?"⏸ Parar":"🤖 Auto";b.classList.toggle("done",on)}
  if(on){log("César","Modo automático ligado! A equipe trabalha sozinha 🤖");if(!nextStep()){S.proj=null;S.done={};S.track=null}if(!S.proj)newIdea();renderQuest();autoRun()}}
 function autoRun(){if(!AUTO)return;if(sleeping()){setAuto(false);DAILY=false;log("César","22h: fim do expediente! Todo mundo pra cama 😴 Amanhã a gente continua.");return}const nx=nextStep();if(!nx){setAuto(false);openPack();return}
  const n=NPCS.find(x=>x.id===nx.id);if(dialogOpen)closeDlg(true);goTalk(n);
@@ -568,14 +611,17 @@ function startDay(){if(todayList().length>=PER_DAY)return openDay();DAILY=true;l
 const norm=x=>x.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
 function runCmd(raw){const c=raw.trim();if(!c)return;log("Você",esc(c));const [w,...rest]=c.split(/\s+/);const arg=rest.join(" ");const k=norm(w).replace(/^\//,"");
  if(typeof bootT!=="undefined")clearTimeout(bootT);
- if(!["auto","hoje","ajuda","help","temas","meta","acordar"].includes(k)&&AUTO){setAuto(false);DAILY=false;if(dialogOpen)closeDlg(true);log("César","Automático pausado: você está no comando 🎬")}
- if(k==="ajuda"||k==="help"){log("César","Comandos: <b>auto</b> (equipe faz tudo) · <b>parar</b> · <b>hoje</b> (vídeos do dia) · <b>meta 3</b> (vídeos por dia) · <b>acordar</b> / <b>dormir</b> · <b>ideia</b> (tema novo) · <b>ideia [cidade]</b> · <b>video [seu tema]</b> (você manda o tema) · <b>temas</b> · <b>legenda</b>");return}
+ if(!["auto","hoje","ajuda","help","temas","meta","acordar","teste","soltar"].includes(k)&&AUTO){setAuto(false);DAILY=false;if(dialogOpen)closeDlg(true);log("César","Automático pausado: você está no comando 🎬")}
+ if(k==="ajuda"||k==="help"){log("César","Comandos: <b>auto</b> (equipe faz tudo) · <b>parar</b> · <b>hoje</b> (vídeos do dia) · <b>meta 3</b> (vídeos por dia) · <b>acordar</b> / <b>dormir</b> · <b>teste</b> (alguém faz arte e a polícia prende) · <b>soltar</b> · <b>ideia</b> (tema novo) · <b>ideia [cidade]</b> · <b>video [seu tema]</b> (você manda o tema) · <b>temas</b> · <b>legenda</b>");return}
  if(k==="acordar"){AWAKE=true;log("César","☕ Acordei a equipe! Hoje tem hora extra 💪");renderQuest();return}
  if(k==="dormir"){AWAKE=false;setAuto(false);log("César",isNight()?"Todo mundo pra cama 😴":"Ainda é dia, mas beleza: pausa geral ✋");return}
  if(k==="meta"){const v=Math.round(+arg);if(!(v>=1&&v<=6)){log("César",`Meta atual: <b>${PER_DAY}</b> vídeos por dia. Manda <b>meta 3</b> (de 1 a 6) pra mudar.`);return}
   PER_DAY=v;S.meta=v;save();renderQuest();log("César",`Nova meta: <b>${v}</b> vídeos por dia 🎯`);if(!sleeping()&&todayList().length<PER_DAY&&!AUTO)startDay();return}
+ if(k==="teste"){const pool=NPCS.filter(x=>x.id!=="pol"&&!x.wanted&&!x.jailUntil);const n=pool[Math.random()*pool.length|0];if(!n){log("🚨 Polícia","Todo mundo já tá preso 😂");return}
+  infraction(n,"furou a fila do café ☕ (teste)");if(!dialogOpen){const pl=POL();pl.t=0}return}
+ if(k==="soltar"){NPCS.forEach(x=>{if(x.jailUntil)x.jailUntil=1;x.wanted=false});wantedQ.length=0;const pl=POL();pl.target=null;pl.siren=false;log("🚨 Polícia","Todo mundo solto! 🕊️");return}
  if(k==="auto"){setAuto(true);return}
- if(k==="parar"||k==="stop"){setAuto(false);log("César","Parei o automático ✋");return}
+ if(k==="parar"||k==="stop"){setAuto(false);DAILY=false;S.pausedDay=today();save();log("César","Parei o automático ✋ (volta quando você mandar <b>auto</b>)");return}
  if(k==="hoje"){openDay();return}
  if(k==="temas"){log("Rita","Temas da região: "+REGIAO.map(t=>t.tema).join(" · "));return}
  if(k==="legenda"){if(!S.proj){log("Gabi","Ainda não tem projeto. Manda <b>ideia</b> primeiro!");return}goTalk(NPCS.find(x=>x.id==="soc"));return}
@@ -594,10 +640,10 @@ log("Sistema","Bem-vindo à <b>Vila César Produções</b>!");
 log("César","Aperta <b>🤖 Auto</b> (ou M) e a equipe faz o vídeo sozinha! Ou fala com a Rita (F1).");
 log("Dica","Ande com as setas/WASD ou toque no mapa. Espaço conversa.");
 checkPlace();
-var bootT=setTimeout(()=>{if(sleeping()){log("César",SLEEP_MSG);return}if(!dialogOpen&&!AUTO&&todayList().length<PER_DAY)startDay()},1500);
+var bootT=setTimeout(()=>{if(sleeping()){log("César",SLEEP_MSG);return}if(!dialogOpen&&!AUTO&&todayList().length<PER_DAY&&S.pausedDay!==today())startDay()},1500);
 let wasSleeping=sleeping();
 setInterval(()=>{const zz=sleeping();if(zz!==wasSleeping){wasSleeping=zz;if(!zz){log("César","☀️ Bom dia, equipe! Bora trabalhar!");}renderQuest()}
- if(!zz&&!AUTO&&!dialogOpen&&!onBreak()&&todayList().length<PER_DAY&&!pendingTalk)startDay()},60000);
+ if(!zz&&!AUTO&&!dialogOpen&&!onBreak()&&todayList().length<PER_DAY&&!pendingTalk&&S.pausedDay!==today())startDay()},60000);
 })();
 </script>
 </body>
