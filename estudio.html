@@ -231,6 +231,30 @@ const NPCS=[
  {id:"chefe",nome:"César",cargo:"Chefe · diretor da produção",x:11,y:18,c:{hair:"#1b1b1b",skin:"#a86b45",shirt:"#1d2433",pants:"#1b1b1b"},acc:"coroa"},
 ];
 NPCS.forEach(n=>{n.dir="down";n.home={x:n.x,y:n.y};n.px=n.x*T;n.py=n.y*T;n.t=Math.random()*5});
+// ===== BRINCADEIRAS =====
+const PLAYS={rot:"corda",loc:"danca",edi:"bola",mus:"bola",des:"pega",soc:"pega",pes:"passeio",chefe:"passeio"};
+NPCS.forEach(n=>n.play=PLAYS[n.id]);
+const BOLA={edi:{x:18,y:17,face:"right"},mus:{x:25,y:17,face:"left"}},PEGA={x:34,y:19,r:3};
+const ball={t:0,from:"edi"};let chaser="des";
+const free=(x,y,n)=>!blocked(x,y,n)&&!(x===P.x&&y===P.y);
+const dist=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y);
+const PLAY={
+ corda(n){if(dist(n,n.home)>0){if(n.t<0){n.t=1;n.path=nbfs(n.x,n.y,n.home.x,n.home.y)}return}n.dir="down"},
+ danca(n){if(dist(n,n.home)>1){if(n.t<0){n.t=1;n.path=nbfs(n.x,n.y,n.home.x,n.home.y)}return}
+  if(n.t<0){n.t=.45;const d=["left","right","down","left","right","up"];n.step=((n.step||0)+1)%d.length;n.dir=d[n.step]}},
+ bola(n){const s=BOLA[n.id];if(n.x!==s.x||n.y!==s.y){if(n.t<0){n.t=1;n.path=nbfs(n.x,n.y,s.x,s.y)}return}n.dir=s.face},
+ passeio(n){if(n.t<0){n.t=1.5+Math.random()*3;for(let i=0;i<8;i++){const tx=n.home.x+((Math.random()*9|0)-4),ty=n.home.y+((Math.random()*7|0)-3);if(free(tx,ty,n)&&dist({x:tx,y:ty},n.home)<=5){n.path=nbfs(n.x,n.y,tx,ty);break}}}},
+ pega(n){const other=NPCS.find(x=>x.play==="pega"&&x!==n);const inArea=dist(n,PEGA)<=PEGA.r+1;
+  if(!inArea){if(n.t<0){n.t=1;n.path=nbfs(n.x,n.y,PEGA.x+(n.id==="des"?-2:2),PEGA.y)}return}
+  if(n.id===chaser){if(dist(n,other)===1&&!other.moving){n.dir=other.x>n.x?"right":other.x<n.x?"left":other.y>n.y?"down":"up";n.tag=performance.now();chaser=other.id;n.t=.8;other.t=1.2;return}
+   if(n.t<0){n.t=.15;n.path=(nbfs(n.x,n.y,other.x,other.y,true)||[]).slice(0,1)}}
+  else if(n.t<0){n.t=.3;let best=null,bd=-1;for(let i=0;i<10;i++){const tx=PEGA.x+((Math.random()*(PEGA.r*2+1)|0)-PEGA.r),ty=PEGA.y+((Math.random()*(PEGA.r*2+1)|0)-PEGA.r);
+    if(!free(tx,ty,n)||dist({x:tx,y:ty},PEGA)>PEGA.r)continue;const d=dist({x:tx,y:ty},other);if(d>bd){bd=d;best=[tx,ty]}}
+   if(best&&dist(n,other)<4)n.path=(nbfs(n.x,n.y,best[0],best[1])||[]).slice(0,2)}},
+};
+function playing(){return !AUTO&&!sleeping()}
+function ballReady(){return NPCS.filter(n=>n.play==="bola").every(n=>{const s=BOLA[n.id];return n.x===s.x&&n.y===s.y&&!n.moving})}
+function ballStep(dt){if(!ballReady()){ball.t=0;return}ball.t+=dt/1.1;if(ball.t>=1){ball.t=0;ball.from=ball.from==="edi"?"mus":"edi"}}
 
 // jogador
 const P={x:21,y:19,px:21*T,py:19*T,dir:"up",moving:false,tx:21,ty:19,frame:0,anim:0,c:{hair:"#5a3a22",skin:"#b97a52",shirt:"#f7f7f7",pants:"#3355aa"}};
@@ -306,7 +330,9 @@ cv.addEventListener("pointerdown",e=>{if(dialogOpen)return;const r=cv.getBoundin
  const sg=SIGNS.find(s=>s.x===tx&&s.y===ty);if(sg&&near(tx,ty)){say("Placa",sg.txt);return}
  path=bfs(P.x,P.y,tx,ty)});
 
-function blocked(x,y,ignore){if(x<0||y<0||x>=MW||y>=MH)return true;if(solid.has(map[y][x]))return true;
+let PB=false;
+function nbfs(...a){PB=true;try{return bfs(...a)}finally{PB=false}}
+function blocked(x,y,ignore){if(x<0||y<0||x>=MW||y>=MH)return true;if(PB&&((x===P.x&&y===P.y)||(x===P.tx&&y===P.ty)))return true;if(solid.has(map[y][x]))return true;
  return NPCS.some(n=>n!==ignore&&n.x===x&&n.y===y)}
 function bfs(sx,sy,tx,ty,adj){const q=[[sx,sy]],prev={},k=(x,y)=>x+","+y;prev[k(sx,sy)]=null;
  while(q.length){const [x,y]=q.shift();
@@ -344,12 +370,19 @@ function step(dt){
   P.px+=Math.sign(gx-P.px)*Math.min(sp,Math.abs(gx-P.px));P.py+=Math.sign(gy-P.py)*Math.min(sp,Math.abs(gy-P.py));
   P.anim+=dt;P.frame=(Math.floor(P.anim*7)%2)+1;
   if(P.px===gx&&P.py===gy){P.x=P.tx;P.y=P.ty;P.moving=false;P.frame=0;checkPlace()}}
- // NPCs andam um pouco perto de casa
+ // NPCs: trabalham, brincam ou dormem
+ const play=playing();
  NPCS.forEach(n=>{n.t-=dt;
-  if(n.moving){const gx=n.x*T,gy=n.y*T,sp=30*dt;n.px+=Math.sign(gx-n.px)*Math.min(sp,Math.abs(gx-n.px));n.py+=Math.sign(gy-n.py)*Math.min(sp,Math.abs(gy-n.py));n.anim=(n.anim||0)+dt;n.frame=(Math.floor(n.anim*5)%2)+1;if(n.px===gx&&n.py===gy){n.moving=false;n.frame=0}}
-  else if(n.t<0&&!dialogOpen&&n!==pendingTalk&&!sleeping()){n.t=2+Math.random()*4;const opts=[[1,0],[-1,0],[0,1],[0,-1],[0,0],[0,0]];const [ax,ay]=opts[Math.random()*6|0];
-   const nx=n.x+ax,ny=n.y+ay;n.dir=ax>0?"right":ax<0?"left":ay>0?"down":ay<0?"up":"down";
-   if((ax||ay)&&Math.abs(nx-n.home.x)+Math.abs(ny-n.home.y)<=1&&!blocked(nx,ny,n)&&!(nx===P.x&&ny===P.y)&&!(nx===P.tx&&ny===P.ty)){n.x=nx;n.y=ny;n.moving=true}}});
+  if(n.moving){const gx=n.x*T,gy=n.y*T,sp=(play&&n.play==="pega"?48:32)*dt;n.px+=Math.sign(gx-n.px)*Math.min(sp,Math.abs(gx-n.px));n.py+=Math.sign(gy-n.py)*Math.min(sp,Math.abs(gy-n.py));n.anim=(n.anim||0)+dt;n.frame=(Math.floor(n.anim*6)%2)+1;if(n.px===gx&&n.py===gy){n.moving=false;n.frame=0}return}
+  if(dialogOpen||n===pendingTalk)return;
+  if(n.path&&n.path.length){const [nx,ny]=n.path[0];
+   if(blocked(nx,ny,n)||(nx===P.x&&ny===P.y)||(nx===P.tx&&ny===P.ty)){n.wait=(n.wait||0)+dt;if(n.wait>1.2){n.path=null;n.wait=0}return}
+   n.wait=0;n.path.shift();n.dir=nx>n.x?"right":nx<n.x?"left":ny>n.y?"down":"up";n.x=nx;n.y=ny;n.moving=true;return}
+  if(!play){ // trabalho ou sono: volta pra casa
+   if((n.x!==n.home.x||n.y!==n.home.y)&&n.t<0){n.t=1;n.path=nbfs(n.x,n.y,n.home.x,n.home.y)}
+   else if(n.x===n.home.x&&n.y===n.home.y&&!sleeping())n.dir="down";return}
+  PLAY[n.play](n,dt)});
+ if(play)ballStep(dt);
  cam.x=Math.max(0,Math.min(MW*T-VW,P.px+6-VW/2));cam.y=Math.max(0,Math.min(MH*T-VH,P.py+8-VH/2));
  if(VW>MW*T)cam.x=(MW*T-VW)/2;if(VH>MH*T)cam.y=(MH*T-VH)/2;
 }
@@ -364,11 +397,20 @@ function draw(){
  const tm=performance.now()/1000;
  ents.forEach(({e,npc})=>{const ox=Math.round(e.px+2),oy=Math.round(e.py-1);
   cx.fillStyle="rgba(0,0,0,.2)";cx.beginPath();cx.ellipse(ox+6,oy+16,5,2,0,0,7);cx.fill();
-  const tmp=sprite(e.c,e.dir,e.frame||0,npc?ACC[e.acc]:null);cx.drawImage(tmp,ox,oy-2);
+  let hop=0;const pl=npc&&playing()&&!e.moving;
+  if(pl&&e.play==="corda"&&dist(e,e.home)===0){const ph=(tm*1.6)%1;hop=Math.max(0,Math.sin(ph*Math.PI*2))*4;
+   cx.strokeStyle="#f6c343";cx.lineWidth=1;cx.beginPath();const up=Math.cos(ph*Math.PI*2);cx.moveTo(ox,oy+9);cx.quadraticCurveTo(ox+6,oy+9-up*16,ox+12,oy+9);cx.stroke()}
+  if(pl&&e.play==="danca"&&dist(e,e.home)<=1){hop=Math.abs(Math.sin(tm*7))*2.5;cx.fillStyle="#9ad1ff";cx.font="bold 7px monospace";cx.textAlign="left";cx.fillText("♪",ox+12+Math.sin(tm*2)*2,oy-2-((tm*8)%8));cx.fillText("♫",ox-6,oy+2-((tm*6+4)%8))}
+  if(pl&&e.tag&&performance.now()-e.tag<900){cx.fillStyle="#ffcc33";cx.font="bold 8px monospace";cx.textAlign="center";cx.fillText("!",ox+6,oy-14)}
+  const tmp=sprite(e.c,e.dir,e.frame||0,npc?ACC[e.acc]:null);cx.drawImage(tmp,ox,Math.round(oy-2-hop));
   // nome
   // indicador de missão
   if(npc){const nxt=nextStep();if(nxt&&nxt.id===e.id){const b=Math.sin(tm*5)*1.5;cx.fillStyle="#ffcc33";cx.fillRect(ox+5,oy-27+b,2,5);cx.fillRect(ox+5,oy-21+b,2,2)}}
  });
+ if(playing()&&ballReady()){const a=BOLA[ball.from],b=BOLA[ball.from==="edi"?"mus":"edi"],k=ball.t;
+  const bx=(a.x+(b.x-a.x)*k)*T+8,by=(a.y*T+13)-Math.sin(k*Math.PI)*14;
+  cx.fillStyle="rgba(0,0,0,.2)";cx.beginPath();cx.ellipse(bx,a.y*T+16,3,1.2,0,0,7);cx.fill();
+  cx.fillStyle="#fff";cx.beginPath();cx.arc(bx,by,2.6,0,7);cx.fill();cx.fillStyle="#222";cx.fillRect(Math.round(bx)-1,Math.round(by)-1,2,2)}
  // ---- noite / descanso ----
  const zz=sleeping(),cf=onBreak();
  if(zz){cx.fillStyle="rgba(12,18,48,.5)";cx.fillRect(cam.x,cam.y,VW,VH)}
