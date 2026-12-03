@@ -65,7 +65,7 @@ a{color:var(--acc)}
   <div id="hotbar"></div>
 </div>
 <div id="quest"><h4>📜 Missão: fazer 1 vídeo</h4><ol id="qlist"></ol><div class="proj" id="qproj"></div></div>
-<div id="chat"><div class="tabs pix"><b>Local</b><span>Equipe</span><span>Dicas</span></div><div id="log"></div></div>
+<div id="chat"><div class="tabs pix"><b>Local</b><span>Equipe</span><span>Dicas</span></div><div id="log"></div><form id="cmdf" style="display:flex;border-top:1px solid var(--line)"><input id="cmd" placeholder="Comando: ajuda, auto, hoje, ideia, ideia paragominas, video [tema]…" autocomplete="off" style="flex:1;min-width:0;background:transparent;border:0;color:var(--txt);padding:7px 8px;font:13px 'Trebuchet MS',sans-serif;outline:none"><button style="background:var(--ui2);color:var(--acc);border:0;border-left:1px solid var(--line);padding:0 12px;font-weight:700;cursor:pointer">➤</button></form></div>
 <div id="pad"><button data-d="up" style="left:50px;top:0">▲</button><button data-d="left" style="left:0;top:50px">◀</button><button data-d="right" style="left:100px;top:50px">▶</button><button data-d="down" style="left:50px;top:100px">▼</button></div>
 <button id="btnA">A</button>
 <div id="dlg" role="dialog" aria-modal="true"><header><canvas id="face" width="16" height="22"></canvas><div><h3 id="dName"></h3><small id="dRole"></small></div><button class="x" id="dClose" aria-label="Fechar">✕</button></header><div id="dlgBody"></div></div>
@@ -73,7 +73,17 @@ a{color:var(--acc)}
 <script>
 (()=>{
 // ================= DADOS =================
-const TOPICS=[
+const REGIAO=[
+ {tema:"Dom Eliseu: Quilômetro Zero",lugar:"Dom Eliseu (PA)",tag:"DOM ELISEU",reg:1,gancho:"Sabia que Dom Eliseu já se chamou Quilômetro Zero?",fatos:["A cidade nasceu nos anos 60, quando abriram a BR-222, que liga a Belém-Brasília até Marabá.","Até 1967 o lugar era chamado de Quilômetro Zero, porque ali começava a BR-222.","Depois já se chamou Felinto Müller, até virar Dom Eliseu, em homenagem ao bispo Dom Eliseu Corolli, de Bragança."],virada:"Em 1988 a lei estadual separou Dom Eliseu de Paragominas e ela virou município."},
+ {tema:"O primeiro morador de Dom Eliseu",lugar:"Dom Eliseu (PA)",tag:"DOM ELISEU",reg:1,gancho:"Toda cidade tem um primeiro morador. O de Dom Eliseu veio de Belém.",fatos:["Leopoldo da Cunha chegou em 1961, trabalhando na empresa que abria a estrada pra Marabá.","A cidade cresceu bem no cruzamento da BR-010 com a BR-222.","Por ser cruzamento de estrada, a primeira atividade forte daqui foi o comércio."],virada:"Hoje Dom Eliseu é a segunda cidade mais populosa da microrregião de Paragominas."},
+ {tema:"Por que Paragominas tem esse nome",lugar:"Paragominas (PA)",tag:"PARAGOMINAS",reg:1,gancho:"O nome Paragominas esconde três estados do Brasil.",fatos:["PARÁ, GOiás e MINAS: o nome junta o começo dos três.","A cidade foi idealizada pelo mineiro Célio Resende de Miranda.","Ela nasceu junto com a rodovia Belém-Brasília."],virada:"E perto dela, a uns 70 km, fica uma das maiores minas de bauxita do mundo."},
+ {tema:"Paragominas, Município Verde",lugar:"Paragominas (PA)",tag:"PARAGOMINAS",reg:1,gancho:"Essa cidade do Pará estava na lista dos que mais desmatavam… e virou o jogo.",fatos:["Paragominas entrou na lista dos municípios que mais desmatavam a Amazônia.","Em 2008 a cidade lançou o projeto Município Verde.","Segundo o Imazon, em 2010 foi o primeiro município da Amazônia a sair da lista."],virada:"Virou exemplo pro Brasil de que dá pra produzir e preservar."},
+ {tema:"O rio que enganou Bernardo Sayão",lugar:"Ulianópolis (PA)",tag:"ULIANÓPOLIS",reg:1,gancho:"Um rio de Ulianópolis ganhou nome por causa de uma confusão.",fatos:["Na abertura da Belém-Brasília, o engenheiro Bernardo Sayão viu um riozinho e achou que era o Rio Gurupi.","Não era! Então o rio foi batizado de Gurupizinho.","O nome Ulianópolis vem de uma família pioneira da região."],virada:"Ulianópolis se separou de Paragominas em 1991. Tem até quem chame de cidade mais doce do Pará: você sabe por quê?"},
+ {tema:"Rondon do Pará e o Projeto Rondon",lugar:"Rondon do Pará (PA)",tag:"RONDON DO PARÁ",reg:1,gancho:"Rondon do Pará já foi só uma vila com nome de projeto.",fatos:["A região era terra de povos indígenas antes da chegada dos colonos.","O povoamento começou a partir de 1968, com o Projeto Rondon.","O lugar se chamava Vila Rondon."],virada:"Depois virou município e ganhou o nome de Rondon do Pará."},
+ {tema:"Bernardo Sayão e a Belém-Brasília",lugar:"BR-010, nossa região",tag:"BELÉM-BRASÍLIA",reg:1,gancho:"A estrada que passa na nossa região custou a vida de quem comandou a obra.",fatos:["Em 1958, JK criou a Rodobrás pra abrir a Belém-Brasília, com uns 2.200 km.","O engenheiro Bernardo Sayão comandou a obra e morreu num acidente antes de terminar.","Em 2023, uma lei deu o nome dele a trechos da rodovia."],virada:"Cidades como Paragominas, Dom Eliseu e Açailândia nasceram por causa dessa estrada."},
+ {tema:"Açailândia, a terra do açaí",lugar:"Açailândia (MA)",tag:"AÇAILÂNDIA",reg:1,gancho:"Açailândia tem o açaí até no nome. E não é à toa.",fatos:["Tinha tanta palmeira de açaí que deram o nome de Açailândia a um riacho dali.","O nome passou do riacho pro povoado e depois pro município.","Tudo começou em 1958, com trabalhadores da Belém-Brasília."],virada:"Ela era distrito de Imperatriz e virou município em 1981. Hoje passa de 100 mil habitantes."},
+];
+const BRASIL=[
  {tema:"Encontro das Águas",lugar:"Manaus (AM)",tag:"AMAZONAS",gancho:"Dois rios se encontram… e se recusam a se misturar.",fatos:["Perto de Manaus, o Rio Negro (escuro) e o Rio Solimões (barrento) correm lado a lado.","As águas têm temperatura, velocidade e densidade diferentes, por isso demoram quilômetros pra se misturar.","Dá pra ver a linha dividindo as duas cores de barco."],virada:"Depois desse encontro, o rio passa a se chamar Amazonas."},
  {tema:"Lençóis Maranhenses",lugar:"Maranhão",tag:"MARANHÃO",gancho:"Um deserto… cheio de lagoas azuis?",fatos:["São dunas de areia branca enormes no litoral do Maranhão.","Na época de chuva, a água fica presa entre as dunas e forma lagoas cristalinas.","As lagoas aparecem e somem conforme a estação."],virada:"Não é deserto de verdade: chove bastante lá."},
  {tema:"Ilha da Queimada Grande",lugar:"litoral de São Paulo",tag:"SÃO PAULO",gancho:"Existe uma ilha no Brasil onde ninguém pode pisar.",fatos:["Fica no litoral sul de São Paulo.","É o lar da jararaca-ilhoa, uma cobra que só existe lá.","A visita é proibida, só pesquisadores autorizados entram."],virada:"Por isso ela ganhou o apelido de Ilha das Cobras."},
@@ -85,6 +95,7 @@ const TOPICS=[
  {tema:"Bonito",lugar:"Mato Grosso do Sul",tag:"MS",gancho:"Tem rio no Brasil tão transparente que parece aquário.",fatos:["Em Bonito, muitos rios têm água cristalina.","O calcário do solo ajuda a deixar a água limpa.","Dá pra flutuar vendo os peixes como se fosse um aquário."],virada:"Tem regra pra tudo: número de visitantes, sem protetor solar no rio."},
  {tema:"Rio São Francisco",lugar:"de MG ao Nordeste",tag:"VELHO CHICO",gancho:"O rio que ganhou apelido de gente: Velho Chico.",fatos:["Nasce na Serra da Canastra, em Minas Gerais.","Passa por cinco estados até chegar ao mar.","É chamado de rio da integração nacional."],virada:"Ele deságua entre Alagoas e Sergipe."},
 ];
+const TOPICS=REGIAO.concat(BRASIL);
 const TRACKS=[
  {nome:"Inspired",clima:"emocionante / superação"},
  {nome:"Carefree",clima:"leve / divertido"},
@@ -104,7 +115,10 @@ const STEPS=[
 
 // ================= ESTADO =================
 const S={proj:null,done:{},track:null};
-let AUTO=false,autoT=null;
+let AUTO=false,autoT=null,DAILY=false;const PER_DAY=2;
+const today=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
+function todayList(){S.days=S.days||{};return S.days[today()]||(S.days[today()]=[])}
+function usedTemas(){const out=[];const D=S.days||{};Object.keys(D).sort().slice(-5).forEach(k=>D[k].forEach(p=>out.push(p.tema)));return out}
 try{const sv=JSON.parse(localStorage.getItem("vila_cesar")||"null");if(sv&&sv.proj)Object.assign(S,sv)}catch(e){}
 function save(){try{localStorage.setItem("vila_cesar",JSON.stringify(S))}catch(e){}}
 
@@ -115,7 +129,7 @@ function buildScript(t){return [
  {nome:"Fato 2",txt:t.fatos[1]},
  {nome:"Fato 3",txt:t.fatos[2]},
  {nome:"Virada",txt:t.virada},
- {nome:"Chamada",txt:"Você sabia disso? Comenta aí e segue pra mais curiosidades do Brasil!"},
+ {nome:"Chamada",txt:t.reg?"Você sabia disso? Comenta aí e segue pra mais curiosidades da nossa região!":"Você sabia disso? Comenta aí e segue pra mais curiosidades do Brasil!"},
 ]}
 function scriptText(){return S.proj?S.proj.cenas.map(c=>c.txt).join(" "):""}
 const secs=txt=>Math.max(2.5,txt.split(/\s+/).length/2.6);
@@ -265,11 +279,13 @@ addEventListener("resize",resize);resize();
 
 const keys={};let dialogOpen=false;
 addEventListener("keydown",e=>{
+ if(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;
  if(dialogOpen){if(e.key==="Escape")closeDlg();return}
  const k=e.key.toLowerCase();keys[k]=true;
  if(k===" "||k==="e"||k==="enter"){e.preventDefault();interact()}
  if(/^f[1-8]$/.test(k)){e.preventDefault();const n=NPCS[+k.slice(1)-1];if(n)goTalk(n)}
  if(k==="m")setAuto(!AUTO);
+ if(k==="h")openDay();
  if(k==="q")document.getElementById("quest").classList.toggle("open");
 });
 addEventListener("keyup",e=>{keys[e.key.toLowerCase()]=false});
@@ -383,13 +399,14 @@ function renderQuest(){const ol=document.getElementById("qlist");const nx=nextSt
  document.getElementById("qproj").innerHTML=S.proj?`🎬 Projeto: <b>${S.proj.tema}</b>`:"Nenhum projeto ainda.";
  const hb=document.getElementById("hotbar");hb.innerHTML="";NPCS.forEach((n,i)=>{const b=document.createElement("button");b.innerHTML=`<span class="k">F${i+1} </span>${n.nome}`;b.title=n.cargo;if(S.done[n.id])b.className="done";b.onclick=()=>goTalk(n);hb.appendChild(b)});
  const ab=document.createElement("button");ab.id="autoBtn";ab.textContent=AUTO?"⏸ Parar":"🤖 Auto";if(AUTO)ab.className="done";ab.title="Modo automático (M)";ab.onclick=()=>setAuto(!AUTO);hb.prepend(ab);
+ const dy=document.createElement("button");const nd=todayList().length;dy.textContent=`📅 Hoje ${nd}/${PER_DAY}`;if(nd>=PER_DAY)dy.className="done";dy.title="Vídeos de hoje (H)";dy.onclick=()=>openDay();hb.prepend(dy);
  const qb=document.createElement("button");qb.textContent="📜";qb.title="Missão (Q)";qb.onclick=()=>document.getElementById("quest").classList.toggle("open");hb.appendChild(qb);
 }
 renderQuest();
 
 const dlg=document.getElementById("dlg"),body=document.getElementById("dlgBody");
 document.getElementById("dClose").onclick=closeDlg;
-function closeDlg(fromAuto){if(!fromAuto&&AUTO)setAuto(false);dlg.classList.remove("on");dialogOpen=false;try{speechSynthesis.cancel()}catch(e){}}
+function closeDlg(fromAuto){if(!fromAuto){if(AUTO)setAuto(false);clearTimeout(autoT);DAILY=false}dlg.classList.remove("on");dialogOpen=false;try{speechSynthesis.cancel()}catch(e){}}
 function openDlg(n,html){dialogOpen=true;for(const k in keys)keys[k]=false;for(const k in padDir)padDir[k]=false;
  document.getElementById("dName").textContent=n.nome;document.getElementById("dRole").textContent=n.cargo||"";
  const f=document.getElementById("face").getContext("2d");f.clearRect(0,0,16,22);if(n.c)drawChar(f,2,4,n.c,"down",0,ACC[n.acc]);
@@ -401,7 +418,7 @@ function bindGo(){body.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>{c
 
 const ROLE={
  rot(n){const pick=()=>{newIdea();mark("rot");ROLE.rot(n)};
-  let h=`<p class="say">Sou a Rita! Eu caço as ideias e escrevo o roteiro de 1 minuto: gancho forte no começo, fatos no meio e chamada no final.</p>`;
+  let h=`<p class="say">Sou a Rita! Eu caço as ideias e escrevo o roteiro de 1 minuto. Foco: <b>Dom Eliseu e região</b> 📍</p>`;
   if(S.proj){h+=`<div class="card"><b>🎬 ${esc(S.proj.tema)}</b> <span class="muted">· ${esc(S.proj.lugar)} · • ${S.proj.tag}</span></div><p class="muted">Edite o roteiro à vontade (uma cena por linha):</p><textarea id="scr">${esc(S.proj.cenas.map(c=>c.txt).join("\n"))}</textarea>`}
   h+=`<div class="acts"><button class="main" id="idea">💡 ${S.proj?"Outra ideia":"Me dá uma ideia"}</button>${S.proj?`<button id="savescr">💾 Salvar roteiro</button><button data-go="pes">Próximo: Prof. Zé →</button>`:""}</div>`;
   openDlg(n,h);body.querySelector("#idea").onclick=pick;
@@ -460,9 +477,9 @@ const ROLE={
   body.querySelector("#auto").onclick=()=>{closeDlg();setAuto(true)};const nv=body.querySelector("#novo");if(nv)nv.onclick=()=>{S.proj=null;S.done={};S.track=null;save();renderQuest();closeDlg();goTalk(NPCS[0])};bindGo()},
 };
 function buildCaption(){const tg=S.proj.tag.toLowerCase().replace(/[^a-zà-ú]/g,"");
- return `${S.proj.cenas[0].txt} 🤯\n\n${S.proj.cenas.slice(2,5).map(c=>"👉 "+c.txt).join("\n")}\n\nVocê sabia disso? Comenta aqui 👇 e segue pra mais curiosidades do Brasil! 🇧🇷${S.track?`\n\n🎵 "${S.track}" – Kevin MacLeod (incompetech.com) | CC BY 4.0`:""}\n\n#curiosidades #brasil #${tg} #vocesabia #fyp #viral #reels #explorar`}
+ return `${S.proj.cenas[0].txt} 🤯\n\n${S.proj.cenas.slice(2,5).map(c=>"👉 "+c.txt).join("\n")}\n\nVocê sabia disso? Comenta aqui 👇 e segue pra mais curiosidades de Dom Eliseu e região! 📍${S.track?`\n\n🎵 "${S.track}" – Kevin MacLeod (incompetech.com) | CC BY 4.0`:""}\n\n#curiosidades #${tg} #domeliseu #para #vocesabia #fyp #viral #reels #explorar`}
 function bindCopy(){const b=body.querySelector("#cp");if(b)b.onclick=async()=>{const ta=body.querySelector("#cap");try{await navigator.clipboard.writeText(ta.value);log("Gabi","Legenda copiada 📋")}catch(e){ta.select();try{document.execCommand("copy")}catch(_){};log("Gabi","Legenda selecionada: é só copiar 📋")}}}
-function newIdea(){const pool=TOPICS.filter(t=>!S.proj||t.tema!==S.proj.tema);const t=pool[Math.random()*pool.length|0];
+function newIdea(){const used=usedTemas();const ok=t=>(!S.proj||t.tema!==S.proj.tema)&&!used.includes(t.tema);let pool=REGIAO.filter(ok);if(!pool.length)pool=BRASIL.filter(ok);if(!pool.length)pool=TOPICS.filter(t=>!S.proj||t.tema!==S.proj.tema);const t=pool[Math.random()*pool.length|0];
  S.proj={tema:t.tema,lugar:t.lugar,tag:t.tag,cenas:buildScript(t)};S.done={};S.track=null;save();log("Rita",`Nova ideia: <b>${t.tema}</b>!`)}
 // ===== MODO AUTOMÁTICO =====
 const AUTO_SAY={rot:"Achei a ideia e escrevi o roteiro! ✍️",pes:"Fatos separados pra conferir 📚",loc:"Ritmo da narração aprovado 🎙️",des:"Cenas 3D planejadas 🎨",edi:"Timeline montada ✂️",mus:"Trilha escolhida 🎵",soc:"Legenda pronta 📱"};
@@ -474,19 +491,54 @@ function autoRun(){if(!AUTO)return;const nx=nextStep();if(!nx){setAuto(false);op
 function autoStep(n){if(!AUTO)return;
  if(n.id==="mus"&&!S.track){const mood=/superação|capital|teatro/i.test(S.proj.tema)?0:/ilha|pororoca|encontro/i.test(S.proj.tema)?2:1;S.track=TRACKS[mood].nome;save()}
  log(n.nome,AUTO_SAY[n.id]||"Feito!");mark(n.id);closeDlg(true);autoT=setTimeout(autoRun,350)}
-function openPack(){let t=0;const rows=S.proj.cenas.map(c=>{const d=secs(c.txt),a=t;t+=d;return `<div class="scene"><div class="t">${a.toFixed(1)}s</div><div><b>${esc(c.nome)}</b> · <span class="muted">${esc(c.txt)}</span></div></div>`}).join("");
+function openPack(){
+ if(DAILY){const L=todayList();if(!L.some(p=>p.tema===S.proj.tema)){L.push({tema:S.proj.tema,lugar:S.proj.lugar,tag:S.proj.tag,cenas:S.proj.cenas,track:S.track,caption:buildCaption()});save();renderQuest()}
+  const n=todayList().length;
+  if(n<PER_DAY){log("César",`Vídeo ${n}/${PER_DAY} de hoje pronto! Bora pro próximo…`);autoT=setTimeout(()=>{closeDlg(true);S.proj=null;S.done={};S.track=null;setAuto(true)},3500)}
+  else{DAILY=false;log("César",`Pauta do dia completa: ${PER_DAY} vídeos prontos! ✅ Veja em 📅 Hoje.`);autoT=setTimeout(()=>{closeDlg(true);openDay()},3500)}}
+ let t=0;const rows=S.proj.cenas.map(c=>{const d=secs(c.txt),a=t;t+=d;return `<div class="scene"><div class="t">${a.toFixed(1)}s</div><div><b>${esc(c.nome)}</b> · <span class="muted">${esc(c.txt)}</span></div></div>`}).join("");
  openDlg(NPCS.find(x=>x.id==="chefe"),`<p class="say">Pronto, produtor! A equipe fez tudo sozinha. Aqui está o pacote do vídeo <b>"${esc(S.proj.tema)}"</b>:</p>
  <div class="card"><b>🎬 Roteiro e timeline (${Math.round(t)} s)</b>${rows}</div>
  <div class="card"><b>🎵 Trilha:</b> ${esc(S.track||"-")} · Kevin MacLeod<br><b>🎨 Estilo:</b> fundo creme, objetos 3D de massinha, • ${esc(S.proj.tag)}<br><b>📚 Lembrete do Prof. Zé:</b> confira os fatos antes de postar!</div>
  <p class="muted">Legenda da Gabi:</p><textarea id="cap">${esc(buildCaption())}</textarea>
  <div class="acts"><button class="main" id="cp">📋 Copiar legenda</button><button id="again">🤖 Fazer outro no automático</button></div>`);
  bindCopy();body.querySelector("#again").onclick=()=>{closeDlg();setAuto(true)}}
+function openDay(){const L=todayList();
+ openDlg(NPCS.find(x=>x.id==="chefe"),`<p class="say">📅 Pauta de hoje (${today().split("-").reverse().join("/")}): <b>${L.length}/${PER_DAY}</b> vídeos prontos.${L.length<PER_DAY?" A equipe faz o resto sozinha.":" Amanhã tem mais 2!"}</p>
+ ${L.map((p,i)=>`<div class="card"><b>🎬 Vídeo ${i+1}: ${esc(p.tema)}</b> <span class="muted">· ${esc(p.lugar)} · 🎵 ${esc(p.track||"-")}</span>
+  <details><summary class="muted" style="cursor:pointer">Ver roteiro</summary>${p.cenas.map(c=>`<div class="scene"><div class="t">${esc(c.nome)}</div><div>${esc(c.txt)}</div></div>`).join("")}</details>
+  <textarea id="cap${i}" style="min-height:90px;margin-top:6px">${esc(p.caption)}</textarea><div class="acts"><button data-cp="${i}">📋 Copiar legenda</button></div></div>`).join("")||"<p class=\"muted\">Nenhum vídeo ainda hoje.</p>"}
+ <div class="acts">${L.length<PER_DAY?`<button class="main" id="runday">🤖 Fazer os de hoje agora</button>`:""}</div>`);
+ body.querySelectorAll("[data-cp]").forEach(b=>b.onclick=async()=>{const ta=body.querySelector("#cap"+b.dataset.cp);try{await navigator.clipboard.writeText(ta.value);log("Gabi","Legenda copiada 📋")}catch(e){ta.select();log("Gabi","Legenda selecionada: é só copiar 📋")}});
+ const r=body.querySelector("#runday");if(r)r.onclick=()=>{closeDlg();startDay()}}
+function startDay(){if(todayList().length>=PER_DAY)return openDay();DAILY=true;log("César",`Pauta de hoje: ${PER_DAY} vídeos. A equipe já começou 🤖`);if(S.proj&&todayList().some(p=>p.tema===S.proj.tema)){S.proj=null;S.done={};S.track=null}setAuto(true)}
+// ===== COMANDOS =====
+const norm=x=>x.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+function runCmd(raw){const c=raw.trim();if(!c)return;log("Você",esc(c));const [w,...rest]=c.split(/\s+/);const arg=rest.join(" ");const k=norm(w).replace(/^\//,"");
+ if(typeof bootT!=="undefined")clearTimeout(bootT);
+ if(k!=="auto"&&k!=="hoje"&&k!=="ajuda"&&k!=="help"&&k!=="temas"&&AUTO){setAuto(false);DAILY=false;if(dialogOpen)closeDlg(true);log("César","Automático pausado: você está no comando 🎬")}
+ if(k==="ajuda"||k==="help"){log("César","Comandos: <b>auto</b> (equipe faz tudo) · <b>parar</b> · <b>hoje</b> (2 vídeos do dia) · <b>ideia</b> (tema novo) · <b>ideia [cidade]</b> · <b>video [seu tema]</b> (você manda o tema) · <b>temas</b> · <b>legenda</b>");return}
+ if(k==="auto"){setAuto(true);return}
+ if(k==="parar"||k==="stop"){setAuto(false);log("César","Parei o automático ✋");return}
+ if(k==="hoje"){openDay();return}
+ if(k==="temas"){log("Rita","Temas da região: "+REGIAO.map(t=>t.tema).join(" · "));return}
+ if(k==="legenda"){if(!S.proj){log("Gabi","Ainda não tem projeto. Manda <b>ideia</b> primeiro!");return}goTalk(NPCS.find(x=>x.id==="soc"));return}
+ if(k==="ideia"){if(arg){const q=norm(arg);const f=TOPICS.filter(t=>norm(t.tema+" "+t.lugar+" "+t.tag).includes(q));if(!f.length){log("Rita",`Não achei tema sobre "${esc(arg)}". Manda <b>video ${esc(arg)}</b> que eu monto o esqueleto pra você preencher!`);return}
+   const t=f[Math.random()*f.length|0];S.proj={tema:t.tema,lugar:t.lugar,tag:t.tag,cenas:buildScript(t)};S.done={};S.track=null;save();log("Rita",`Ideia: <b>${esc(t.tema)}</b>!`)}else newIdea();
+  mark("rot");goTalk(NPCS.find(x=>x.id==="rot"));return}
+ if(k==="video"||k==="vídeo"){if(!arg){log("Rita","Fala o tema: <b>video Feira de Dom Eliseu</b>");return}
+  S.proj={tema:arg,lugar:"Dom Eliseu e região",tag:norm(arg).toUpperCase().slice(0,18),cenas:[
+   {nome:"Gancho",txt:`Você sabia disso sobre ${arg}?`},{nome:"Onde",txt:"(escreva onde fica ou acontece)"},{nome:"Fato 1",txt:"(primeiro fato, confirmado)"},{nome:"Fato 2",txt:"(segundo fato)"},{nome:"Fato 3",txt:"(terceiro fato)"},{nome:"Virada",txt:"(a parte que surpreende)"},{nome:"Chamada",txt:"Comenta aí e segue pra mais curiosidades da nossa região!"}]};
+  S.done={};S.track=null;save();mark("rot");log("Rita",`Projeto <b>${esc(arg)}</b> criado! Preenche o roteiro comigo 👇`);goTalk(NPCS.find(x=>x.id==="rot"));return}
+ log("César",`Não entendi "${esc(c)}". Manda <b>ajuda</b> pra ver os comandos.`)}
+document.getElementById("cmdf").addEventListener("submit",e=>{e.preventDefault();const i=document.getElementById("cmd");runCmd(i.value);i.value="";i.blur()});
 function openNpc(n){ROLE[n.id](n);if(AUTO&&n.id!=="chefe"){clearTimeout(autoT);autoT=setTimeout(()=>autoStep(n),1700)}}
 
 log("Sistema","Bem-vindo à <b>Vila César Produções</b>!");
 log("César","Aperta <b>🤖 Auto</b> (ou M) e a equipe faz o vídeo sozinha! Ou fala com a Rita (F1).");
 log("Dica","Ande com as setas/WASD ou toque no mapa. Espaço conversa.");
 checkPlace();
+var bootT=setTimeout(()=>{if(!dialogOpen&&!AUTO&&todayList().length<PER_DAY)startDay()},1500);
 })();
 </script>
 </body>
