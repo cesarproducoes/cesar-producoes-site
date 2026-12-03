@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Vila César Produções</title>
+<style>
+:root{--ui:#1d2433;--ui2:#2a3347;--line:#5b6b8c;--txt:#eef2ff;--muted:#a9b4cc;--acc:#ffb347;--ok:#7ddf8a}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#0f1420;color:var(--txt);font-family:"Trebuchet MS",Verdana,sans-serif;overflow:hidden;touch-action:none}
+#game{position:fixed;inset:0;width:100%;height:100%;image-rendering:pixelated;display:block}
+.pix{font-family:"Courier New",monospace;font-weight:700}
+#top{position:fixed;top:8px;left:8px;right:8px;display:flex;gap:6px;align-items:flex-start;pointer-events:none;flex-wrap:wrap}
+#place{background:rgba(29,36,51,.85);border:2px solid var(--line);padding:4px 10px;font-size:13px;border-radius:4px}
+#hotbar{display:flex;gap:4px;pointer-events:auto;flex-wrap:wrap}
+#hotbar button{background:rgba(42,51,71,.9);color:var(--txt);border:2px solid var(--line);border-radius:4px;font:700 12px "Courier New",monospace;padding:4px 7px;cursor:pointer}
+#hotbar button:hover{border-color:var(--acc)}
+#hotbar button.done{border-color:var(--ok);color:var(--ok)}
+#chat{position:fixed;left:8px;bottom:8px;width:min(420px,calc(100% - 16px));background:rgba(20,26,38,.88);border:2px solid var(--line);border-radius:4px;font-size:12px}
+#chat .tabs{display:flex;gap:10px;padding:3px 8px;border-bottom:1px solid var(--line);color:var(--muted)}
+#chat .tabs b{color:var(--txt)}
+#log{height:92px;overflow-y:auto;padding:4px 8px;line-height:1.35}
+#log div span{color:var(--acc)}
+#quest{position:fixed;right:8px;top:48px;width:230px;background:rgba(29,36,51,.88);border:2px solid var(--line);border-radius:4px;padding:8px 10px;font-size:12px}
+#quest h4{margin:0 0 6px;font-size:13px;color:var(--acc)}
+#quest ol{margin:0;padding-left:18px}
+#quest li{margin:2px 0;color:var(--muted)}
+#quest li.ok{color:var(--ok);text-decoration:line-through}
+#quest li.now{color:var(--txt)}
+#quest .proj{margin-top:6px;color:var(--txt);font-size:11px}
+#pad{position:fixed;right:14px;bottom:14px;display:none;width:150px;height:150px}
+#pad button{position:absolute;width:50px;height:50px;border-radius:10px;border:2px solid var(--line);background:rgba(42,51,71,.8);color:var(--txt);font-size:20px}
+#btnA{position:fixed;right:176px;bottom:60px;display:none;width:60px;height:60px;border-radius:50%;border:2px solid var(--acc);background:rgba(42,51,71,.85);color:var(--acc);font:700 22px "Courier New",monospace}
+@media (pointer:coarse){#pad,#btnA{display:block}#chat{bottom:176px;font-size:11px;width:calc(100% - 16px)}#log{height:58px}#hotbar button{font-size:10px;padding:3px 5px}#hotbar .k{display:none}#place{font-size:11px}#quest{display:none}#quest.open{display:block}}
+#dlg{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(620px,calc(100% - 20px));max-height:calc(100% - 20px);display:none;flex-direction:column;background:var(--ui);border:3px solid var(--line);border-radius:6px;box-shadow:0 10px 0 rgba(0,0,0,.35)}
+#dlg.on{display:flex}
+#dlg header{display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:2px solid var(--line);background:var(--ui2)}
+#dlg header canvas{width:48px;height:64px;image-rendering:pixelated;background:#9ad17f;border:2px solid var(--line);border-radius:4px}
+#dlg header h3{margin:0;font-size:17px}
+#dlg header small{color:var(--acc);font-size:12px;display:block}
+#dlg header .x{margin-left:auto;background:none;border:2px solid var(--line);color:var(--txt);border-radius:4px;width:32px;height:32px;cursor:pointer;font-size:16px}
+#dlgBody{padding:12px 14px;overflow-y:auto;font-size:14px;line-height:1.5}
+#dlgBody p{margin:0 0 10px}
+#dlgBody .say{background:#111827;border-left:4px solid var(--acc);padding:8px 10px;border-radius:3px}
+.acts{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.acts button,.acts select{background:var(--ui2);color:var(--txt);border:2px solid var(--line);border-radius:4px;padding:7px 10px;font:700 13px "Trebuchet MS",sans-serif;cursor:pointer}
+.acts button.main{border-color:var(--acc);color:var(--acc)}
+.acts button:hover{border-color:var(--acc)}
+.card{background:#111827;border:1px solid var(--line);border-radius:4px;padding:8px 10px;margin:6px 0}
+.card b{color:var(--acc)}
+.scene{display:grid;grid-template-columns:62px 1fr;gap:8px;border-bottom:1px dashed #33415c;padding:6px 0}
+.scene:last-child{border:0}
+.scene .t{color:var(--acc);font:700 12px "Courier New",monospace}
+.bar{height:12px;background:var(--acc);border-radius:2px}
+.sw{display:inline-block;width:46px;height:46px;border-radius:6px;margin:3px;border:2px solid #0006;vertical-align:middle}
+textarea{width:100%;min-height:130px;background:#0b1120;color:var(--txt);border:2px solid var(--line);border-radius:4px;padding:8px;font:13px "Trebuchet MS",sans-serif}
+.muted{color:var(--muted);font-size:12px}
+a{color:var(--acc)}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="top">
+  <div id="place" class="pix">VILA CÉSAR PRODUÇÕES</div>
+  <div id="hotbar"></div>
+</div>
+<div id="quest"><h4>📜 Missão: fazer 1 vídeo</h4><ol id="qlist"></ol><div class="proj" id="qproj"></div></div>
+<div id="chat"><div class="tabs pix"><b>Local</b><span>Equipe</span><span>Dicas</span></div><div id="log"></div></div>
+<div id="pad"><button data-d="up" style="left:50px;top:0">▲</button><button data-d="left" style="left:0;top:50px">◀</button><button data-d="right" style="left:100px;top:50px">▶</button><button data-d="down" style="left:50px;top:100px">▼</button></div>
+<button id="btnA">A</button>
+<div id="dlg" role="dialog" aria-modal="true"><header><canvas id="face" width="16" height="22"></canvas><div><h3 id="dName"></h3><small id="dRole"></small></div><button class="x" id="dClose" aria-label="Fechar">✕</button></header><div id="dlgBody"></div></div>
+
+<script>
+(()=>{
+// ================= DADOS =================
+const TOPICS=[
+ {tema:"Encontro das Águas",lugar:"Manaus (AM)",tag:"AMAZONAS",gancho:"Dois rios se encontram… e se recusam a se misturar.",fatos:["Perto de Manaus, o Rio Negro (escuro) e o Rio Solimões (barrento) correm lado a lado.","As águas têm temperatura, velocidade e densidade diferentes, por isso demoram quilômetros pra se misturar.","Dá pra ver a linha dividindo as duas cores de barco."],virada:"Depois desse encontro, o rio passa a se chamar Amazonas."},
+ {tema:"Lençóis Maranhenses",lugar:"Maranhão",tag:"MARANHÃO",gancho:"Um deserto… cheio de lagoas azuis?",fatos:["São dunas de areia branca enormes no litoral do Maranhão.","Na época de chuva, a água fica presa entre as dunas e forma lagoas cristalinas.","As lagoas aparecem e somem conforme a estação."],virada:"Não é deserto de verdade: chove bastante lá."},
+ {tema:"Ilha da Queimada Grande",lugar:"litoral de São Paulo",tag:"SÃO PAULO",gancho:"Existe uma ilha no Brasil onde ninguém pode pisar.",fatos:["Fica no litoral sul de São Paulo.","É o lar da jararaca-ilhoa, uma cobra que só existe lá.","A visita é proibida, só pesquisadores autorizados entram."],virada:"Por isso ela ganhou o apelido de Ilha das Cobras."},
+ {tema:"Pororoca",lugar:"Amapá e Pará",tag:"AMAZÔNIA",gancho:"Uma onda que sobe o rio… ao contrário.",fatos:["Acontece quando a maré do oceano entra com força na foz de rios da Amazônia.","A água do mar empurra contra a correnteza e forma uma onda.","Tem gente que surfa nela por vários minutos seguidos."],virada:"O nome vem do tupi e lembra o barulho que a onda faz."},
+ {tema:"Ilha de Marajó",lugar:"Pará",tag:"PARÁ",gancho:"No Pará, tem policial que faz ronda montado em búfalo.",fatos:["Marajó é considerada a maior ilha fluviomarítima do mundo.","Lá tem muito búfalo, e eles fazem parte do dia a dia.","Em Soure, a polícia usa búfalos no patrulhamento."],virada:"O búfalo aguenta melhor o terreno alagado que o cavalo."},
+ {tema:"Brasília",lugar:"Distrito Federal",tag:"CAPITAL",gancho:"O Brasil construiu uma capital inteira em menos de 5 anos.",fatos:["A construção começou em 1956.","Foi inaugurada em 21 de abril de 1960.","Vista de cima, o plano da cidade lembra um avião."],virada:"Antes dela, a capital era o Rio de Janeiro."},
+ {tema:"Pantanal",lugar:"MT e MS",tag:"PANTANAL",gancho:"Metade do ano, esse lugar fica debaixo d'água.",fatos:["O Pantanal é uma das maiores planícies alagáveis do mundo.","Na cheia, rios transbordam e cobrem grande parte da região.","É um dos melhores lugares do mundo pra ver onça-pintada."],virada:"Na seca, a água baixa e os bichos se juntam nas lagoas."},
+ {tema:"Teatro Amazonas",lugar:"Manaus (AM)",tag:"MANAUS",gancho:"Um teatro de luxo europeu… no meio da Amazônia.",fatos:["Foi inaugurado em 1896, na época do ciclo da borracha.","Muito material veio da Europa, como mármore e lustres.","A cúpula é coberta de peças coloridas com as cores da bandeira."],virada:"A borracha deixou Manaus uma das cidades mais ricas do país."},
+ {tema:"Bonito",lugar:"Mato Grosso do Sul",tag:"MS",gancho:"Tem rio no Brasil tão transparente que parece aquário.",fatos:["Em Bonito, muitos rios têm água cristalina.","O calcário do solo ajuda a deixar a água limpa.","Dá pra flutuar vendo os peixes como se fosse um aquário."],virada:"Tem regra pra tudo: número de visitantes, sem protetor solar no rio."},
+ {tema:"Rio São Francisco",lugar:"de MG ao Nordeste",tag:"VELHO CHICO",gancho:"O rio que ganhou apelido de gente: Velho Chico.",fatos:["Nasce na Serra da Canastra, em Minas Gerais.","Passa por cinco estados até chegar ao mar.","É chamado de rio da integração nacional."],virada:"Ele deságua entre Alagoas e Sergipe."},
+];
+const TRACKS=[
+ {nome:"Inspired",clima:"emocionante / superação"},
+ {nome:"Carefree",clima:"leve / divertido"},
+ {nome:"Investigations",clima:"mistério / curiosidade"},
+ {nome:"Wallpaper",clima:"neutro / explicativo"},
+ {nome:"Life of Riley",clima:"alegre / animado"},
+];
+const STEPS=[
+ {id:"rot",txt:"Roteirista: pegar uma ideia"},
+ {id:"pes",txt:"Pesquisador: checar os fatos"},
+ {id:"loc",txt:"Locutor: gravar a narração"},
+ {id:"des",txt:"Designer 3D: ver o estilo"},
+ {id:"edi",txt:"Editora: montar a timeline"},
+ {id:"mus",txt:"Músico: escolher a trilha"},
+ {id:"soc",txt:"Social: legenda e hashtags"},
+];
+
+// ================= ESTADO =================
+const S={proj:null,done:{},track:null};
+try{const sv=JSON.parse(localStorage.getItem("vila_cesar")||"null");if(sv&&sv.proj)Object.assign(S,sv)}catch(e){}
+function save(){try{localStorage.setItem("vila_cesar",JSON.stringify(S))}catch(e){}}
+
+function buildScript(t){return [
+ {nome:"Gancho",txt:t.gancho},
+ {nome:"Onde",txt:`Onde? ${t.tema}, ${t.lugar}.`},
+ {nome:"Fato 1",txt:t.fatos[0]},
+ {nome:"Fato 2",txt:t.fatos[1]},
+ {nome:"Fato 3",txt:t.fatos[2]},
+ {nome:"Virada",txt:t.virada},
+ {nome:"Chamada",txt:"Você sabia disso? Comenta aí e segue pra mais curiosidades do Brasil!"},
+]}
+function scriptText(){return S.proj?S.proj.cenas.map(c=>c.txt).join(" "):""}
+const secs=txt=>Math.max(2.5,txt.split(/\s+/).length/2.6);
+
+// ================= MAPA =================
+const T=16, MW=44, MH=34;
+const map=[];for(let y=0;y<MH;y++){map.push(new Array(MW).fill("G"))}
+const solid=new Set(["T","F","H","W","S","B"]);
+function set(x,y,c){if(x>=0&&y>=0&&x<MW&&y<MH)map[y][x]=c}
+function rect(x,y,w,h,c){for(let j=0;j<h;j++)for(let i=0;i<w;i++)set(x+i,y+j,c)}
+// bordas de árvores
+for(let y=0;y<MH;y++)for(let x=0;x<MW;x++){if(x<3||x>=MW-3||y<3||y>=MH-2)set(x,y,"T")}
+// caminhos
+rect(3,16,MW-6,2,"P");rect(21,3,2,MH-5,"P");
+// cerca no topo com portão
+rect(5,4,14,1,"F");rect(25,4,14,1,"F");
+// grama alta
+for(const [x,y] of [[6,6],[7,6],[8,6],[6,7],[7,7],[34,6],[35,6],[36,6],[35,7],[36,7],[8,28],[9,28],[10,28],[33,28],[34,28]])set(x,y,"g");
+// lago
+rect(31,24,6,4,"W");set(31,24,"G");set(36,24,"G");set(31,27,"G");set(36,27,"G");
+// flores
+for(const [x,y] of [[11,6],[12,6],[13,7],[29,7],[30,6],[18,22],[25,22],[14,29],[27,29],[5,19],[38,19],[40,14],[4,13]])set(x,y,"f");
+// pinheiros internos
+for(const [x,y] of [[4,9],[39,9],[4,23],[39,22],[27,6],[16,6]])set(x,y,"T");
+
+const BUILD=[
+ {x:6, y:9, roof:"#e5733b",nome:"Sala de Roteiro"},
+ {x:14,y:9, roof:"#4f8fd8",nome:"Estúdio de Voz"},
+ {x:25,y:9, roof:"#9a62d1",nome:"Ilha de Edição"},
+ {x:33,y:9, roof:"#3fa86b",nome:"Ateliê 3D"},
+ {x:6, y:20,roof:"#d94f6b",nome:"Rádio da Vila"},
+ {x:14,y:20,roof:"#e0b23a",nome:"Biblioteca"},
+ {x:25,y:20,roof:"#35a7b0",nome:"Central Social"},
+];
+BUILD.forEach(b=>rect(b.x,b.y,5,4,"H"));
+// placas
+const SIGNS=[{x:20,y:18,txt:"Bem-vindo à Vila César Produções! Fale com a equipe: cada um faz uma parte do vídeo."},{x:23,y:14,txt:"↑ Norte: Roteiro, Voz, Edição e 3D   ↓ Sul: Rádio, Biblioteca e Social"}];
+SIGNS.forEach(s=>set(s.x,s.y,"S"));
+// caixa do correio (sala do chefe)
+set(10,18,"B");
+
+// ================= SPRITES =================
+// 12x16 personagem; letras -> cor
+const BODY=[
+"....HHHH....",
+"...HHHHHH...",
+"..HHHHHHHH..",
+"..HSSSSSSH..",
+"..SSESSESS..",
+"..SSSSSSSS..",
+"...SSMMSS...",
+"....SSSS....",
+"..CCCCCCCC..",
+".SCCCCCCCCS.",
+".SCCCCCCCCS.",
+"..CCCCCCCC..",
+"..PPPPPPPP..",
+"..PPP..PPP..",
+"..PPP..PPP..",
+"..KKK..KKK..",
+];
+const BACK=BODY.map((r,i)=>i>=3&&i<=7?r.replace(/[SEM]/g,(c,k)=>"H"):r);
+function drawChar(ctx,ox,oy,c,dir,frame,extra){
+ const rows=dir==="up"?BACK:BODY;
+ const pal={H:c.hair,S:c.skin,E:"#1a1a1a",M:"#b5513f",C:c.shirt,P:c.pants,K:"#2b2b2b"};
+ for(let y=0;y<16;y++){for(let x=0;x<12;x++){let ch=rows[y][x];if(ch===".")continue;
+  if(frame&&y>=13){ // passos
+   if(frame===1&&x<6&&y===15)continue; if(frame===2&&x>=6&&y===15)continue;}
+  let px=dir==="left"?11-x:x;
+  if((dir==="left"||dir==="right")&&y===4&&ch==="E"&&x<6)ch="S";
+  ctx.fillStyle=pal[ch];ctx.fillRect(ox+px,oy+y,1,1)}}
+ if(extra)extra(ctx,ox,oy,dir);
+}
+// acessórios
+const ACC={
+ fone:(x,o,oy,d)=>{x.fillStyle="#222";x.fillRect(o+1,oy+3,1,3);x.fillRect(o+10,oy+3,1,3);x.fillRect(o+2,oy,8,1);x.fillStyle="#e33";x.fillRect(o+1,oy+4,1,1);x.fillRect(o+10,oy+4,1,1)},
+ oculos:(x,o,oy,d)=>{if(d==="up")return;x.fillStyle="#111";x.fillRect(o+3,oy+4,3,1);x.fillRect(o+7,oy+4,3,1);x.fillRect(o+6,oy+4,1,1)},
+ bone:(x,o,oy,d)=>{x.fillStyle="#d33";x.fillRect(o+2,oy,8,3);if(d!=="up"){x.fillRect(o+1,oy+3,10,1)}},
+ lapis:(x,o,oy,d)=>{x.fillStyle="#f6c343";x.fillRect(o+10,oy+1,1,4);x.fillStyle="#333";x.fillRect(o+10,oy+5,1,1)},
+ boina:(x,o,oy,d)=>{x.fillStyle="#2e7d4f";x.fillRect(o+2,oy,9,2);x.fillRect(o+9,oy-1,2,1)},
+ coroa:(x,o,oy,d)=>{x.fillStyle="#ffcc33";x.fillRect(o+3,oy-1,6,2);x.fillRect(o+3,oy-2,1,1);x.fillRect(o+6,oy-2,1,1);x.fillRect(o+8,oy-2,1,1)},
+ celular:(x,o,oy,d)=>{if(d==="up")return;x.fillStyle="#111";x.fillRect(o+9,oy+9,2,3);x.fillStyle="#6cf";x.fillRect(o+9,oy+10,2,1)},
+ livro:(x,o,oy,d)=>{if(d==="up")return;x.fillStyle="#8b3a3a";x.fillRect(o+2,oy+9,3,3);x.fillStyle="#fff";x.fillRect(o+3,oy+10,1,1)},
+};
+
+// ================= NPCs =================
+const NPCS=[
+ {id:"rot",nome:"Rita",cargo:"Roteirista · acha as ideias",x:8,y:13,c:{hair:"#3b2416",skin:"#c68a5e",shirt:"#e5733b",pants:"#3d4a6b"},acc:"lapis"},
+ {id:"loc",nome:"Leo",cargo:"Locutor · a voz do vídeo",x:16,y:13,c:{hair:"#111",skin:"#7a4a2e",shirt:"#4f8fd8",pants:"#2b2b3b"},acc:"fone"},
+ {id:"edi",nome:"Edi",cargo:"Editora · corta e monta",x:27,y:13,c:{hair:"#c0392b",skin:"#f0c8a0",shirt:"#9a62d1",pants:"#333"},acc:"oculos"},
+ {id:"des",nome:"Kaká",cargo:"Designer 3D · estilo massinha",x:35,y:13,c:{hair:"#f2d16b",skin:"#e0a878",shirt:"#3fa86b",pants:"#4a3b2b"},acc:"boina"},
+ {id:"mus",nome:"DJ Beto",cargo:"Músico · trilha e efeitos",x:8,y:24,c:{hair:"#2a1a10",skin:"#9a6440",shirt:"#d94f6b",pants:"#222"},acc:"bone"},
+ {id:"pes",nome:"Prof. Zé",cargo:"Pesquisador · checa os fatos",x:16,y:24,c:{hair:"#ddd",skin:"#d9a27a",shirt:"#e0b23a",pants:"#5a4a3a"},acc:"livro"},
+ {id:"soc",nome:"Gabi",cargo:"Social media · legenda e post",x:27,y:24,c:{hair:"#5a2d82",skin:"#8d5a3b",shirt:"#35a7b0",pants:"#2b2b3b"},acc:"celular"},
+ {id:"chefe",nome:"César",cargo:"Chefe · diretor da produção",x:11,y:18,c:{hair:"#1b1b1b",skin:"#a86b45",shirt:"#1d2433",pants:"#1b1b1b"},acc:"coroa"},
+];
+NPCS.forEach(n=>{n.dir="down";n.home={x:n.x,y:n.y};n.px=n.x*T;n.py=n.y*T;n.t=Math.random()*5});
+
+// jogador
+const P={x:21,y:19,px:21*T,py:19*T,dir:"up",moving:false,tx:21,ty:19,frame:0,anim:0,c:{hair:"#5a3a22",skin:"#b97a52",shirt:"#f7f7f7",pants:"#3355aa"}};
+
+// ================= RENDER DO MAPA =================
+const mc=document.createElement("canvas");mc.width=MW*T;mc.height=MH*T;const m=mc.getContext("2d");
+function px(x,y,w,h,c){m.fillStyle=c;m.fillRect(x,y,w,h)}
+function rnd(i){const s=Math.sin(i*12.9898)*43758.5453;return s-Math.floor(s)}
+function grass(x,y){px(x,y,T,T,"#8fd07a");for(let i=0;i<5;i++){const a=rnd(x*7+y*13+i)*14|0,b=rnd(x*3+y*5+i*9)*14|0;px(x+a,y+b,1,2,"#76bb63")}}
+function drawTile(i,j){const x=i*T,y=j*T,c=map[j][i];
+ if(c==="P"){px(x,y,T,T,"#e6d29a");for(let k=0;k<4;k++){px(x+(rnd(i*5+j+k)*15|0),y+(rnd(i+j*7+k)*15|0),2,1,"#cdb77c")}return}
+ if(c==="W"){px(x,y,T,T,"#4aa3df");px(x+2+(i%3)*3,y+5,5,1,"#9fd6f5");px(x+7,y+11,4,1,"#9fd6f5");return}
+ grass(x,y);
+ if(c==="g"){for(let k=0;k<4;k++){const ox=x+k*4;px(ox,y+6,1,10,"#3f8f3a");px(ox+1,y+3,1,13,"#4fa84a");px(ox+2,y+7,1,9,"#3f8f3a")}}
+ if(c==="f"){const cols=["#ff6b6b","#ffd93d","#ffffff","#ff9ff3"];for(let k=0;k<3;k++){const fx=x+3+k*4,fy=y+4+(k%2)*6;px(fx,fy+2,1,3,"#3f8f3a");px(fx-1,fy,3,3,cols[(i+j+k)%4]);px(fx,fy+1,1,1,"#c0392b")}}
+ if(c==="F"){px(x,y+5,T,2,"#f2f2f2");px(x,y+10,T,2,"#f2f2f2");px(x+2,y+2,3,13,"#ffffff");px(x+11,y+2,3,13,"#ffffff");px(x+2,y+14,3,1,"#b7b7b7");px(x+11,y+14,3,1,"#b7b7b7")}
+ if(c==="S"){px(x+7,y+8,2,8,"#7a5230");px(x+2,y+2,12,7,"#9b6a3d");px(x+3,y+3,10,5,"#c99560");px(x+4,y+4,8,1,"#7a5230");px(x+4,y+6,6,1,"#7a5230")}
+ if(c==="B"){px(x+7,y+8,2,8,"#555");px(x+3,y+2,10,7,"#d33");px(x+3,y+2,10,2,"#b22");px(x+12,y+3,2,3,"#ffcc33")}
+}
+function drawTree(i,j){const x=i*T,y=j*T;
+ px(x+6,y+12,4,4,"#6b4423");
+ const layers=[[1,9,14,4],[2,6,12,4],[3,3,10,4],[5,0,6,4]];
+ layers.forEach(([a,b,w,h],k)=>{px(x+a,y+b,w,h,"#2f7a3d");px(x+a+1,y+b,w-3,h-1,"#3f9a4c");px(x+a+2,y+b,2,1,"#6cc070")});
+}
+function drawHouse(b){const x=b.x*T,y=b.y*T,w=5*T,h=4*T;
+ // sombra
+ m.fillStyle="rgba(0,0,0,.18)";m.fillRect(x+4,y+h-2,w,4);
+ // parede
+ px(x+2,y+26,w-4,h-26,"#c9d3e0");px(x+2,y+26,w-4,2,"#aab6c8");
+ // telhado
+ const r=b.roof;px(x,y+2,w,26,r);
+ for(let k=0;k<26;k+=4)px(x,y+2+k,w,1,"rgba(0,0,0,.18)");
+ px(x,y+26,w,2,"rgba(0,0,0,.3)");px(x+w/2-1,y+2,2,26,"rgba(255,255,255,.2)");
+ // janelas
+ [[8,34],[26,34],[52,34],[64,34]].forEach(([a,bb])=>{px(x+a,y+bb,10,9,"#2c3e57");px(x+a+1,y+bb+1,8,7,"#6fb7f2");px(x+a+1,y+bb+1,3,2,"#c8e6ff")});
+ // porta
+ px(x+36,y+44,11,20,"#7a4a2a");px(x+37,y+45,9,18,"#9c6238");px(x+44,y+54,1,2,"#ffcc33");
+ // placa
+ m.font="bold 7px monospace";m.fillStyle="#fff";m.textAlign="center";
+ const tw=m.measureText(b.nome).width+6;px(x+w/2-tw/2,y-6,tw,9,"rgba(20,26,38,.85)");m.fillStyle="#fff";m.fillText(b.nome,x+w/2,y+1);
+}
+function renderMap(){for(let j=0;j<MH;j++)for(let i=0;i<MW;i++)drawTile(i,j);
+ BUILD.forEach(drawHouse);
+ for(let j=0;j<MH;j++)for(let i=0;i<MW;i++)if(map[j][i]==="T")drawTree(i,j);}
+renderMap();
+
+// ================= LOOP =================
+const cv=document.getElementById("game"),cx=cv.getContext("2d");
+let SC=3,VW,VH;
+function resize(){const dpr=window.devicePixelRatio||1;cv.width=innerWidth*dpr;cv.height=innerHeight*dpr;SC=Math.max(2,Math.round(Math.min(innerWidth/(16*T),innerHeight/(11*T))*dpr));VW=cv.width/SC;VH=cv.height/SC;cx.imageSmoothingEnabled=false}
+addEventListener("resize",resize);resize();
+
+const keys={};let dialogOpen=false;
+addEventListener("keydown",e=>{
+ if(dialogOpen){if(e.key==="Escape")closeDlg();return}
+ const k=e.key.toLowerCase();keys[k]=true;
+ if(k===" "||k==="e"||k==="enter"){e.preventDefault();interact()}
+ if(/^f[1-8]$/.test(k)){e.preventDefault();const n=NPCS[+k.slice(1)-1];if(n)goTalk(n)}
+ if(k==="q")document.getElementById("quest").classList.toggle("open");
+});
+addEventListener("keyup",e=>{keys[e.key.toLowerCase()]=false});
+const padDir={};document.querySelectorAll("#pad button").forEach(b=>{const d=b.dataset.d;
+ b.addEventListener("pointerdown",e=>{e.preventDefault();padDir[d]=true});["pointerup","pointerleave","pointercancel"].forEach(ev=>b.addEventListener(ev,()=>padDir[d]=false))});
+document.getElementById("btnA").addEventListener("pointerdown",e=>{e.preventDefault();interact()});
+
+let path=null;
+cv.addEventListener("pointerdown",e=>{if(dialogOpen)return;const r=cv.getBoundingClientRect(),dpr=devicePixelRatio||1;
+ const wx=(e.clientX-r.left)*dpr/SC+cam.x,wy=(e.clientY-r.top)*dpr/SC+cam.y;
+ const tx=Math.floor(wx/T),ty=Math.floor(wy/T);
+ const n=NPCS.find(n=>Math.abs(n.px+6-wx)<10&&Math.abs(n.py+8-wy)<12);
+ if(n){goTalk(n);return}
+ const sg=SIGNS.find(s=>s.x===tx&&s.y===ty);if(sg&&near(tx,ty)){say("Placa",sg.txt);return}
+ path=bfs(P.x,P.y,tx,ty)});
+
+function blocked(x,y,ignore){if(x<0||y<0||x>=MW||y>=MH)return true;if(solid.has(map[y][x]))return true;
+ return NPCS.some(n=>n!==ignore&&n.x===x&&n.y===y)}
+function bfs(sx,sy,tx,ty,adj){const q=[[sx,sy]],prev={},k=(x,y)=>x+","+y;prev[k(sx,sy)]=null;
+ while(q.length){const [x,y]=q.shift();
+  if((!adj&&x===tx&&y===ty)||(adj&&Math.abs(x-tx)+Math.abs(y-ty)===1)){const out=[];let c=k(x,y);while(prev[c]){out.unshift(c.split(",").map(Number));c=prev[c]}return out}
+  for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const nx=x+dx,ny=y+dy;if(prev[k(nx,ny)]!==undefined||blocked(nx,ny))continue;prev[k(nx,ny)]=k(x,y);q.push([nx,ny])}
+  if(q.length>4000)break}
+ return null}
+let pendingTalk=null;
+function goTalk(n){if(dialogOpen)return;if(Math.abs(n.x-P.x)+Math.abs(n.y-P.y)===1){face(n);openNpc(n);return}
+ const pth=bfs(P.x,P.y,n.x,n.y,true);if(pth){path=pth;pendingTalk=n;n.tries=0}}
+function face(n){const dx=n.x-P.x,dy=n.y-P.y;P.dir=dx>0?"right":dx<0?"left":dy>0?"down":"up";n.dir=dx>0?"left":dx<0?"right":dy>0?"up":"down"}
+function near(x,y){return Math.abs(x-P.x)+Math.abs(y-P.y)<=1}
+function interact(){const d={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]}[P.dir];const fx=P.x+d[0],fy=P.y+d[1];
+ const n=NPCS.find(n=>n.x===fx&&n.y===fy);if(n){face(n);openNpc(n);return}
+ const sg=SIGNS.find(s=>s.x===fx&&s.y===fy);if(sg){say("Placa",sg.txt);return}
+ if(map[fy]&&map[fy][fx]==="B"){say("Caixa de correio","Projetos do César Produções: "+(S.proj?`"${S.proj.tema}" em andamento.`:"nenhum ainda. Fale com a Rita!"));return}
+ const b=BUILD.find(b=>fx>=b.x&&fx<b.x+5&&fy>=b.y&&fy<b.y+4);if(b){say(b.nome,"A porta está trancada. A equipe está trabalhando lá fora hoje!")}}
+
+const cam={x:0,y:0};
+function step(dt){
+ // input
+ let dx=0,dy=0;
+ if(keys["arrowup"]||keys["w"]||padDir.up)dy=-1;else if(keys["arrowdown"]||keys["s"]||padDir.down)dy=1;else if(keys["arrowleft"]||keys["a"]||padDir.left)dx=-1;else if(keys["arrowright"]||keys["d"]||padDir.right)dx=1;
+ if(dx||dy){path=null;pendingTalk=null}
+ if(!P.moving&&!dialogOpen){
+  if(!dx&&!dy&&path&&path.length){const [nx,ny]=path.shift();dx=nx-P.x;dy=ny-P.y}
+  if(dx||dy){P.dir=dx>0?"right":dx<0?"left":dy>0?"down":"up";
+   if(!blocked(P.x+dx,P.y+dy)){P.tx=P.x+dx;P.ty=P.y+dy;P.moving=true}else path=null}
+  else if(pendingTalk&&(!path||!path.length)){const n=pendingTalk;
+   if(Math.abs(n.x-P.x)+Math.abs(n.y-P.y)===1){pendingTalk=null;face(n);openNpc(n)}
+   else if((n.tries=(n.tries||0)+1)<6){path=bfs(P.x,P.y,n.x,n.y,true);if(!path)pendingTalk=null}
+   else{pendingTalk=null}}
+ }
+ if(P.moving){const sp=70*dt;const gx=P.tx*T,gy=P.ty*T;
+  P.px+=Math.sign(gx-P.px)*Math.min(sp,Math.abs(gx-P.px));P.py+=Math.sign(gy-P.py)*Math.min(sp,Math.abs(gy-P.py));
+  P.anim+=dt;P.frame=(Math.floor(P.anim*7)%2)+1;
+  if(P.px===gx&&P.py===gy){P.x=P.tx;P.y=P.ty;P.moving=false;P.frame=0;checkPlace()}}
+ // NPCs andam um pouco perto de casa
+ NPCS.forEach(n=>{n.t-=dt;
+  if(n.moving){const gx=n.x*T,gy=n.y*T,sp=30*dt;n.px+=Math.sign(gx-n.px)*Math.min(sp,Math.abs(gx-n.px));n.py+=Math.sign(gy-n.py)*Math.min(sp,Math.abs(gy-n.py));n.anim=(n.anim||0)+dt;n.frame=(Math.floor(n.anim*5)%2)+1;if(n.px===gx&&n.py===gy){n.moving=false;n.frame=0}}
+  else if(n.t<0&&!dialogOpen&&n!==pendingTalk){n.t=2+Math.random()*4;const opts=[[1,0],[-1,0],[0,1],[0,-1],[0,0],[0,0]];const [ax,ay]=opts[Math.random()*6|0];
+   const nx=n.x+ax,ny=n.y+ay;n.dir=ax>0?"right":ax<0?"left":ay>0?"down":ay<0?"up":"down";
+   if((ax||ay)&&Math.abs(nx-n.home.x)+Math.abs(ny-n.home.y)<=1&&!blocked(nx,ny,n)&&!(nx===P.x&&ny===P.y)&&!(nx===P.tx&&ny===P.ty)){n.x=nx;n.y=ny;n.moving=true}}});
+ cam.x=Math.max(0,Math.min(MW*T-VW,P.px+6-VW/2));cam.y=Math.max(0,Math.min(MH*T-VH,P.py+8-VH/2));
+ if(VW>MW*T)cam.x=(MW*T-VW)/2;if(VH>MH*T)cam.y=(MH*T-VH)/2;
+}
+let lastPlace="";
+function checkPlace(){let p="VILA CÉSAR PRODUÇÕES";const b=BUILD.find(b=>Math.abs(P.x-(b.x+2))<=3&&P.y>=b.y&&P.y<=b.y+5);if(b)p=b.nome.toUpperCase();if(p!==lastPlace){lastPlace=p;document.getElementById("place").textContent=p}}
+
+function draw(){
+ cx.setTransform(1,0,0,1,0,0);cx.fillStyle="#2f7a3d";cx.fillRect(0,0,cv.width,cv.height);
+ cx.setTransform(SC,0,0,SC,-Math.round(cam.x*SC),-Math.round(cam.y*SC));
+ cx.drawImage(mc,0,0);
+ const ents=[...NPCS.map(n=>({e:n,npc:true})),{e:P}].sort((a,b)=>a.e.py-b.e.py);
+ const tm=performance.now()/1000;
+ ents.forEach(({e,npc})=>{const ox=Math.round(e.px+2),oy=Math.round(e.py-1);
+  cx.fillStyle="rgba(0,0,0,.2)";cx.beginPath();cx.ellipse(ox+6,oy+16,5,2,0,0,7);cx.fill();
+  const tmp=sprite(e.c,e.dir,e.frame||0,npc?ACC[e.acc]:null);cx.drawImage(tmp,ox,oy-2);
+  // nome
+  const name=npc?e.nome:"Você";cx.font="bold 5px monospace";cx.textAlign="center";
+  const w=cx.measureText(name).width+4;cx.fillStyle="rgba(0,0,0,.5)";cx.fillRect(ox+6-w/2,oy-10,w,7);
+  cx.fillStyle=npc?"#fff":"#ffe08a";cx.fillText(name,ox+6,oy-4.5);
+  // indicador de missão
+  if(npc){const nxt=nextStep();if(nxt&&nxt.id===e.id){const b=Math.sin(tm*5)*1.5;cx.fillStyle="#ffcc33";cx.fillRect(ox+5,oy-20+b,2,5);cx.fillRect(ox+5,oy-14+b,2,2)}}
+ });
+}
+const spCache={};
+function sprite(c,dir,frame,acc){const k=JSON.stringify(c)+dir+frame+(acc?acc.name||acc.toString().length:"");if(spCache[k])return spCache[k];
+ const s=document.createElement("canvas");s.width=12;s.height=19;const x=s.getContext("2d");drawChar(x,0,2,c,dir,frame,acc);spCache[k]=s;return s}
+
+let last=performance.now();
+function loop(t){const dt=Math.min(.05,(t-last)/1000);last=t;step(dt);draw();requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+
+// ================= UI =================
+const logEl=document.getElementById("log");
+function log(who,msg){const d=document.createElement("div");d.innerHTML=`<span>[${who}]</span> ${msg}`;logEl.appendChild(d);logEl.scrollTop=1e9}
+function nextStep(){return STEPS.find(s=>!S.done[s.id])}
+function mark(id){if(!S.done[id]){S.done[id]=true;save();const st=STEPS.find(s=>s.id===id);if(st)log("Missão","✔ "+st.txt);if(!nextStep())log("César","Vídeo pronto pra postar! 🎬 Fale comigo pra começar outro.")}renderQuest()}
+function renderQuest(){const ol=document.getElementById("qlist");const nx=nextStep();
+ ol.innerHTML=STEPS.map(s=>`<li class="${S.done[s.id]?"ok":nx&&nx.id===s.id?"now":""}">${s.txt}</li>`).join("");
+ document.getElementById("qproj").innerHTML=S.proj?`🎬 Projeto: <b>${S.proj.tema}</b>`:"Nenhum projeto ainda.";
+ const hb=document.getElementById("hotbar");hb.innerHTML="";NPCS.forEach((n,i)=>{const b=document.createElement("button");b.innerHTML=`<span class="k">F${i+1} </span>${n.nome}`;b.title=n.cargo;if(S.done[n.id])b.className="done";b.onclick=()=>goTalk(n);hb.appendChild(b)});
+ const qb=document.createElement("button");qb.textContent="📜";qb.title="Missão (Q)";qb.onclick=()=>document.getElementById("quest").classList.toggle("open");hb.appendChild(qb);
+}
+renderQuest();
+
+const dlg=document.getElementById("dlg"),body=document.getElementById("dlgBody");
+document.getElementById("dClose").onclick=closeDlg;
+function closeDlg(){dlg.classList.remove("on");dialogOpen=false;try{speechSynthesis.cancel()}catch(e){}}
+function openDlg(n,html){dialogOpen=true;for(const k in keys)keys[k]=false;for(const k in padDir)padDir[k]=false;
+ document.getElementById("dName").textContent=n.nome;document.getElementById("dRole").textContent=n.cargo||"";
+ const f=document.getElementById("face").getContext("2d");f.clearRect(0,0,16,22);if(n.c)drawChar(f,2,4,n.c,"down",0,ACC[n.acc]);
+ body.innerHTML=html;dlg.classList.add("on");body.scrollTop=0}
+function say(who,txt){openDlg({nome:who},`<p class="say">${txt}</p>`)}
+const esc=s=>s.replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const needProj=n=>`<p class="say">Opa! Ainda não tem roteiro. Fala primeiro com a <b>Rita</b>, a roteirista (F1). Ela acha a ideia do vídeo.</p><div class="acts"><button class="main" data-go="rot">Ir até a Rita</button></div>`;
+function bindGo(){body.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>{closeDlg();goTalk(NPCS.find(n=>n.id===b.dataset.go))})}
+
+const ROLE={
+ rot(n){const pick=()=>{const pool=TOPICS.filter(t=>!S.proj||t.tema!==S.proj.tema);const t=pool[Math.random()*pool.length|0];
+   S.proj={tema:t.tema,lugar:t.lugar,tag:t.tag,cenas:buildScript(t)};S.done={};S.track=null;save();mark("rot");log("Rita",`Nova ideia: <b>${t.tema}</b>!`);ROLE.rot(n)};
+  let h=`<p class="say">Sou a Rita! Eu caço as ideias e escrevo o roteiro de 1 minuto: gancho forte no começo, fatos no meio e chamada no final.</p>`;
+  if(S.proj){h+=`<div class="card"><b>🎬 ${esc(S.proj.tema)}</b> <span class="muted">· ${esc(S.proj.lugar)} · • ${S.proj.tag}</span></div><p class="muted">Edite o roteiro à vontade (uma cena por linha):</p><textarea id="scr">${esc(S.proj.cenas.map(c=>c.txt).join("\n"))}</textarea>`}
+  h+=`<div class="acts"><button class="main" id="idea">💡 ${S.proj?"Outra ideia":"Me dá uma ideia"}</button>${S.proj?`<button id="savescr">💾 Salvar roteiro</button><button data-go="pes">Próximo: Prof. Zé →</button>`:""}</div>`;
+  openDlg(n,h);body.querySelector("#idea").onclick=pick;
+  const sv=body.querySelector("#savescr");if(sv)sv.onclick=()=>{const lines=body.querySelector("#scr").value.split("\n").map(s=>s.trim()).filter(Boolean);
+   S.proj.cenas=lines.map((t,i)=>({nome:(S.proj.cenas[i]&&S.proj.cenas[i].nome)||"Cena "+(i+1),txt:t}));save();log("Rita","Roteiro salvo ✍️")};bindGo()},
+ pes(n){if(!S.proj)return openDlg(n,needProj()),bindGo();
+  openDlg(n,`<p class="say">Antes de gravar, eu checo tudo! Vídeo viral com informação errada queima o perfil.</p>
+  <div class="card"><b>Checklist do Prof. Zé</b><br>☐ Confirmar cada número e data em 2 fontes (site oficial, IBGE, prefeitura, jornal grande)<br>☐ Nada de "o maior do mundo" sem fonte<br>☐ Nomes de lugares escritos certinho<br>☐ Imagens com direito de uso ou feitas por nós<br>☐ Pessoas reais só com autorização</div>
+  <div class="card"><b>Fatos pra conferir em "${esc(S.proj.tema)}":</b><br>${S.proj.cenas.slice(2,6).map(c=>"• "+esc(c.txt)).join("<br>")}</div>
+  <div class="acts"><button id="srch">🔎 Pesquisar no Google</button><button class="main" id="ok">✔ Fatos conferidos</button><button data-go="loc">Próximo: Leo →</button></div>`);
+  body.querySelector("#srch").onclick=()=>open("https://www.google.com/search?q="+encodeURIComponent(S.proj.tema+" "+S.proj.lugar+" curiosidades"),"_blank");
+  body.querySelector("#ok").onclick=()=>{mark("pes");log("Prof. Zé","Fatos conferidos 📚")};bindGo()},
+ loc(n){if(!S.proj)return openDlg(n,needProj()),bindGo();
+  let voices=[];try{voices=speechSynthesis.getVoices().filter(v=>/pt/i.test(v.lang))}catch(e){}
+  openDlg(n,`<p class="say">Fala, produção! Sou o Leo, a voz da vila. Aperta o play que eu leio o roteiro pra você ouvir o ritmo antes de gravar a narração final.</p>
+  <div class="acts"><select id="vz">${voices.length?voices.map((v,i)=>`<option value="${i}">${esc(v.name)} (${v.lang})</option>`).join(""):"<option>Voz padrão do aparelho</option>"}</select>
+  <select id="rt"><option value="0.95">Calmo</option><option value="1.05" selected>Normal</option><option value="1.2">Rápido (Reels)</option></select></div>
+  <div class="acts"><button class="main" id="play">▶ Ler roteiro</button><button id="stop">■ Parar</button><button id="ok">✔ Narração aprovada</button><button data-go="des">Próximo: Kaká →</button></div>
+  <p class="muted">Duração estimada da narração: ${Math.round(S.proj.cenas.reduce((a,c)=>a+secs(c.txt),0))} s. Dica: números por extenso ("noventa e seis mil") soam melhor na voz.</p>`);
+  body.querySelector("#play").onclick=()=>{try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(scriptText());u.lang="pt-BR";u.rate=+body.querySelector("#rt").value;const v=voices[+body.querySelector("#vz").value];if(v)u.voice=v;speechSynthesis.speak(u);log("Leo","🎙️ Lendo o roteiro…")}catch(e){log("Leo","Seu navegador não tem voz disponível 😕")}};
+  body.querySelector("#stop").onclick=()=>{try{speechSynthesis.cancel()}catch(e){}};
+  body.querySelector("#ok").onclick=()=>{mark("loc");log("Leo","Narração aprovada 🎙️")};bindGo()},
+ des(n){if(!S.proj)return openDlg(n,needProj()),bindGo();
+  const pal=[["#f6e9dc","Fundo creme"],["#c8653f","Terracota"],["#2b1d16","Texto escuro"],["#f2c7a5","Pêssego"],["#7fae6e","Verde massinha"],["#7aa7d6","Azul massinha"]];
+  openDlg(n,`<p class="say">Eu sou a Kaká! Faço os objetos 3D com cara de massinha e o visual de cada cena.</p>
+  <div class="card">${pal.map(([c,t])=>`<span class="sw" style="background:${c}" title="${t}"></span>`).join("")}</div>
+  <div class="card"><b>Estilo da casa</b><br>• Fundo creme com pontinhos<br>• Título em letra grossa + palavra em itálico terracota<br>• "• ${S.proj.tag}" em cima, espaçado<br>• Objetos 3D de massinha com sombra suave<br>• Texto entrando palavra por palavra<br>• Transição: círculo terracota</div>
+  <div class="card"><b>Ideias de objeto 3D pra "${esc(S.proj.tema)}":</b><br>${["mapa do Brasil com pino no local","placa de estrada com o nome","personagem de massinha apontando","lupa sobre o fato principal"].map(s=>"• "+s).join("<br>")}</div>
+  <div class="acts"><button class="main" id="ok">✔ Estilo definido</button><button data-go="edi">Próximo: Edi →</button></div>`);
+  body.querySelector("#ok").onclick=()=>{mark("des");log("Kaká","Cenas 3D planejadas 🎨")};bindGo()},
+ edi(n){if(!S.proj)return openDlg(n,needProj()),bindGo();
+  let t=0;const rows=S.proj.cenas.map(c=>{const d=secs(c.txt),a=t;t+=d;return {c,a,d}});const tot=t;
+  openDlg(n,`<p class="say">Sou a Edi, eu corto e monto tudo. Aqui está a linha do tempo do seu vídeo (${Math.round(tot)} s):</p>
+  <div class="card">${rows.map(r=>`<div class="scene"><div class="t">${r.a.toFixed(1)}s</div><div><b>${esc(r.c.nome)}</b> · ${r.d.toFixed(1)}s<div class="bar" style="width:${Math.min(100,r.d/tot*300)}%"></div><span class="muted">${esc(r.c.txt)}</span></div></div>`).join("")}</div>
+  <div class="card"><b>Regras da Edi</b><br>• Gancho em até 2 segundos<br>• Corte ou movimento a cada 2–3 s<br>• Legenda grande, palavra por palavra<br>• Vertical 1080×1920, 30 fps<br>• ${tot>60?"⚠️ Passou de 60 s: corta uma cena!":"✅ Cabe em 1 minuto"}</div>
+  <div class="acts"><button class="main" id="ok">✔ Timeline aprovada</button><button data-go="mus">Próximo: DJ Beto →</button></div>`);
+  body.querySelector("#ok").onclick=()=>{mark("edi");log("Edi","Timeline montada ✂️")};bindGo()},
+ mus(n){if(!S.proj)return openDlg(n,needProj()),bindGo();
+  openDlg(n,`<p class="say">E aí! DJ Beto na área. Escolhe a vibe que eu coloco a trilha baixinha embaixo da voz.</p>
+  ${TRACKS.map((tr,i)=>`<div class="card"><b>${tr.nome}</b> · Kevin MacLeod <span class="muted">(${tr.clima})</span><div class="acts"><button data-tr="${i}" class="${S.track===tr.nome?"main":""}">${S.track===tr.nome?"✔ Escolhida":"Usar esta"}</button></div></div>`).join("")}
+  <p class="muted">Músicas do incompetech.com, licença CC BY 4.0: precisa dar crédito na legenda. A Gabi já coloca pra você.</p>
+  <div class="acts"><button data-go="soc">Próximo: Gabi →</button></div>`);
+  body.querySelectorAll("[data-tr]").forEach(b=>b.onclick=()=>{S.track=TRACKS[+b.dataset.tr].nome;save();mark("mus");log("DJ Beto",`Trilha: ${S.track} 🎵`);ROLE.mus(n)});bindGo()},
+ soc(n){if(!S.proj)return openDlg(n,needProj()),bindGo();
+  const tg=S.proj.tag.toLowerCase().replace(/[^a-zà-ú]/g,"");
+  const cap=`${S.proj.cenas[0].txt} 🤯\n\n${S.proj.cenas.slice(2,5).map(c=>"👉 "+c.txt).join("\n")}\n\nVocê sabia disso? Comenta aqui 👇 e segue pra mais curiosidades do Brasil! 🇧🇷${S.track?`\n\n🎵 "${S.track}" – Kevin MacLeod (incompetech.com) | CC BY 4.0`:""}\n\n#curiosidades #brasil #${tg} #vocesabia #fyp #viral #reels #explorar`;
+  openDlg(n,`<p class="say">Gabi aqui! Eu escrevo a legenda e cuido da postagem. Copia e cola:</p><textarea id="cap">${esc(cap)}</textarea>
+  <div class="acts"><button class="main" id="cp">📋 Copiar legenda</button><button id="ok">✔ Postado!</button></div>
+  <div class="card"><b>Dicas da Gabi</b><br>• Melhor horário: 12h ou 19h–21h<br>• Responde os comentários na primeira hora<br>• Marca quem aparece no vídeo (com autorização)<br>• Coloca a capa com o título grande</div>`);
+  body.querySelector("#cp").onclick=async()=>{const ta=body.querySelector("#cap");try{await navigator.clipboard.writeText(ta.value);log("Gabi","Legenda copiada 📋")}catch(e){ta.select();document.execCommand("copy");log("Gabi","Legenda copiada 📋")}};
+  body.querySelector("#ok").onclick=()=>{mark("soc");log("Gabi","Post no ar! 🚀")};},
+ chefe(n){const nx=nextStep();const feitos=STEPS.filter(s=>S.done[s.id]).length;
+  openDlg(n,`<p class="say">Bem-vindo à César Produções! Aqui cada um da equipe faz uma parte do vídeo. Você é o produtor: passa em cada um, na ordem da missão.</p>
+  <div class="card"><b>Progresso:</b> ${feitos}/${STEPS.length} ${S.proj?`· projeto "${esc(S.proj.tema)}"`:""}<div class="bar" style="width:${feitos/STEPS.length*100}%;margin-top:6px"></div></div>
+  <div class="card"><b>A equipe</b><br>${NPCS.filter(x=>x.id!=="chefe").map(x=>`• <b>${x.nome}</b>: ${x.cargo}`).join("<br>")}</div>
+  <div class="acts">${nx?`<button class="main" data-go="${nx.id}">Ir pro próximo passo →</button>`:`<button class="main" id="novo">🎬 Começar novo vídeo</button>`}<a href="index.html" class="muted" style="align-self:center;margin-left:6px">← voltar ao site</a></div>
+  <p class="muted">Controles: setas/WASD andam · Espaço ou E conversa · F1–F8 chamam a equipe · toque no mapa pra andar.</p>`);
+  const nv=body.querySelector("#novo");if(nv)nv.onclick=()=>{S.proj=null;S.done={};S.track=null;save();renderQuest();closeDlg();goTalk(NPCS[0])};bindGo()},
+};
+function openNpc(n){ROLE[n.id](n)}
+
+log("Sistema","Bem-vindo à <b>Vila César Produções</b>!");
+log("César","Fala comigo (F8) ou com a Rita (F1) pra começar um vídeo.");
+log("Dica","Ande com as setas/WASD ou toque no mapa. Espaço conversa.");
+checkPlace();
+})();
+</script>
+</body>
+</html>
