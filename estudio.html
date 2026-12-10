@@ -119,11 +119,13 @@ let AUTO=false,autoT=null,DAILY=false,AWAKE=false,BREAK_UNTIL=0;let PER_DAY=Math
 const isNight=()=>{const h=new Date().getHours();return h>=22||h<6};
 const sleeping=()=>isNight()&&!AWAKE;
 const onBreak=()=>performance.now()<BREAK_UNTIL;
+const FERIAS=()=>!!S.ferias;
+const FERIAS_MSG="🏖️ A equipe tá de <b>férias</b>! Quando acabar, manda <b>voltar</b>.";
 const SLEEP_MSG="Shhh… a equipe tá dormindo 😴 Volta às 6h. Se for urgente, manda <b>acordar</b>.";
 const today=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
 function todayList(){S.days=S.days||{};return S.days[today()]||(S.days[today()]=[])}
 function usedTemas(){const out=[];const D=S.days||{};Object.keys(D).sort().slice(-5).forEach(k=>D[k].forEach(p=>out.push(p.tema)));return out}
-try{const sv=JSON.parse(localStorage.getItem("vila_cesar")||"null");if(sv&&sv.proj)Object.assign(S,sv)}catch(e){}
+try{const sv=JSON.parse(localStorage.getItem("vila_cesar")||"null");if(sv&&sv.proj)Object.assign(S,sv);else if(sv){if(sv.ferias)S.ferias=sv.ferias;if(sv.meta)S.meta=sv.meta}}catch(e){}
 function save(){try{localStorage.setItem("vila_cesar",JSON.stringify(S))}catch(e){}}
 
 function buildScript(t){return [
@@ -535,7 +537,8 @@ function draw(){
  // ---- noite / descanso ----
  const zz=sleeping(),cf=onBreak();
  if(zz){cx.fillStyle="rgba(12,18,48,.5)";cx.fillRect(cam.x,cam.y,VW,VH)}
- if(zz||cf)NPCS.forEach(n=>{const ox=Math.round(n.px+2),oy=Math.round(n.py-1);cx.font="bold 7px monospace";cx.textAlign="left";
+ if(FERIAS()&&!zz)NPCS.forEach(n=>{if(n.id==="pol")return;cx.font="9px sans-serif";cx.textAlign="left";cx.fillText(["🏖️","🌴","🥥","😎"][n.home.x%4],Math.round(n.px+11),Math.round(n.py-14+Math.sin(tm*2.5+n.home.x)))});
+ if(zz||(cf&&!FERIAS()))NPCS.forEach(n=>{const ox=Math.round(n.px+2),oy=Math.round(n.py-1);cx.font="bold 7px monospace";cx.textAlign="left";
   if(zz){const k=(tm*1.2+n.home.x)%3;cx.fillStyle="#cfe3ff";cx.fillText("z",ox+10+k*2,oy-14-k*3);cx.font="bold 5px monospace";cx.fillText("z",ox+14+k,oy-20-k*2)}
   else{cx.font="9px sans-serif";cx.fillText("☕",ox+9,oy-13+Math.sin(tm*3+n.home.x))}});
  // ---- nomes nítidos (em resolução de tela) ----
@@ -550,6 +553,7 @@ function draw(){
    else{const r=e.cargo.split(" · ")[0];pill(r,X,Y+15*dpr,"rgba(15,20,32,.82)","#ffe2a8",9.5*dpr,false)}}
   else{pill("Você",X,Y,"#ffcc33","#2b1d16",12*dpr,false);if(PJ.until)pill("⛓ preso "+fmt(PJ.until-Date.now()),X,Y+15*dpr,"#b3261e","#fff",10*dpr,false)}});
  if(PW.level){const t="★".repeat(PW.level)+"☆".repeat(3-PW.level)+"  PROCURADO";pill(t,cv.width/2,96*dpr,Math.floor(tm*4)%2?"#b3261e":"#1f3b73","#ffe14d",15*dpr,true)}
+ if(FERIAS())pill("🏖️ Equipe de férias",cv.width/2,(PW.level?156:(WX.rain?126:96))*dpr,"rgba(15,20,32,.82)","#ffe08a",11*dpr,false);
  if(WX.rain)pill("🌧️ Chovendo",cv.width/2,(PW.level?126:96)*dpr,"rgba(15,20,32,.82)","#cfe3ff",11*dpr,false);
 }
 function rr2(x,y,w,h,r){cx.beginPath();cx.moveTo(x+r,y);cx.arcTo(x+w,y,x+w,y+h,r);cx.arcTo(x+w,y+h,x,y+h,r);cx.arcTo(x,y+h,x,y,r);cx.arcTo(x,y,x+w,y,r);cx.closePath()}
@@ -668,7 +672,7 @@ function newIdea(){const used=usedTemas();const ok=t=>(!S.proj||t.tema!==S.proj.
  S.proj={tema:t.tema,lugar:t.lugar,tag:t.tag,cenas:buildScript(t)};S.done={};S.track=null;save();log("Rita",`Nova ideia: <b>${t.tema}</b>!`)}
 // ===== MODO AUTOMÁTICO =====
 const AUTO_SAY={rot:"Achei a ideia e escrevi o roteiro! ✍️",pes:"Fatos separados pra conferir 📚",loc:"Ritmo da narração aprovado 🎙️",des:"Cenas 3D planejadas 🎨",edi:"Timeline montada ✂️",mus:"Trilha escolhida 🎵",soc:"Legenda pronta 📱"};
-function setAuto(on){if(on&&sleeping()){log("César",SLEEP_MSG);return}if(on&&S.pausedDay){S.pausedDay=null;save()}AUTO=on;clearTimeout(autoT);const b=document.getElementById("autoBtn");if(b){b.textContent=on?"⏸ Parar":"🤖 Auto";b.classList.toggle("done",on)}
+function setAuto(on){if(on&&FERIAS()){log("César",FERIAS_MSG);return}if(on&&sleeping()){log("César",SLEEP_MSG);return}if(on&&S.pausedDay){S.pausedDay=null;save()}AUTO=on;clearTimeout(autoT);const b=document.getElementById("autoBtn");if(b){b.textContent=on?"⏸ Parar":"🤖 Auto";b.classList.toggle("done",on)}
  if(on){log("César","Modo automático ligado! A equipe trabalha sozinha 🤖");if(!nextStep()){S.proj=null;S.done={};S.track=null}if(!S.proj)newIdea();renderQuest();autoRun()}}
 function autoRun(){if(!AUTO)return;if(sleeping()){setAuto(false);DAILY=false;log("César","22h: fim do expediente! Todo mundo pra cama 😴 Amanhã a gente continua.");return}const nx=nextStep();if(!nx){setAuto(false);openPack();return}
  const n=NPCS.find(x=>x.id===nx.id);if(dialogOpen)closeDlg(true);goTalk(n);
@@ -696,13 +700,15 @@ function openDay(){const L=todayList();
  <div class="acts">${L.length<PER_DAY?`<button class="main" id="runday">🤖 Fazer os de hoje agora</button>`:""}</div>`);
  body.querySelectorAll("[data-cp]").forEach(b=>b.onclick=async()=>{const ta=body.querySelector("#cap"+b.dataset.cp);try{await navigator.clipboard.writeText(ta.value);log("Gabi","Legenda copiada 📋")}catch(e){ta.select();log("Gabi","Legenda selecionada: é só copiar 📋")}});
  const r=body.querySelector("#runday");if(r)r.onclick=()=>{closeDlg();startDay()}}
-function startDay(){if(todayList().length>=PER_DAY)return openDay();DAILY=true;log("César",`Pauta de hoje: ${PER_DAY} vídeos. A equipe já começou 🤖`);if(S.proj&&todayList().some(p=>p.tema===S.proj.tema)){S.proj=null;S.done={};S.track=null}setAuto(true)}
+function startDay(){if(FERIAS()){log("César",FERIAS_MSG);return}if(todayList().length>=PER_DAY)return openDay();DAILY=true;log("César",`Pauta de hoje: ${PER_DAY} vídeos. A equipe já começou 🤖`);if(S.proj&&todayList().some(p=>p.tema===S.proj.tema)){S.proj=null;S.done={};S.track=null}setAuto(true)}
 // ===== COMANDOS =====
 const norm=x=>x.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
 function runCmd(raw){const c=raw.trim();if(!c)return;log("Você",esc(c));const [w,...rest]=c.split(/\s+/);const arg=rest.join(" ");const k=norm(w).replace(/^\//,"");
  if(typeof bootT!=="undefined")clearTimeout(bootT);
- if(!["auto","hoje","ajuda","help","temas","meta","acordar","teste","soltar","chuva","sol","carro","dirigir"].includes(k)&&AUTO){setAuto(false);DAILY=false;if(dialogOpen)closeDlg(true);log("César","Automático pausado: você está no comando 🎬")}
- if(k==="ajuda"||k==="help"){log("César","Comandos: <b>auto</b> (equipe faz tudo) · <b>parar</b> · <b>hoje</b> (vídeos do dia) · <b>meta 3</b> (vídeos por dia) · <b>acordar</b> / <b>dormir</b> · <b>teste</b> (alguém faz arte e a polícia prende) · <b>soltar</b> · <b>chuva</b> / <b>sol</b> · <b>carro</b> (dirigir pela vila; E sai) · <b>ideia</b> (tema novo) · <b>ideia [cidade]</b> · <b>video [seu tema]</b> (você manda o tema) · <b>temas</b> · <b>legenda</b>");return}
+ if(!["auto","hoje","ajuda","help","temas","meta","acordar","teste","soltar","chuva","sol","carro","dirigir","ferias","voltar","fim"].includes(k)&&AUTO){setAuto(false);DAILY=false;if(dialogOpen)closeDlg(true);log("César","Automático pausado: você está no comando 🎬")}
+ if(k==="ajuda"||k==="help"){log("César","Comandos: <b>auto</b> (equipe faz tudo) · <b>parar</b> · <b>hoje</b> (vídeos do dia) · <b>meta 3</b> (vídeos por dia) · <b>acordar</b> / <b>dormir</b> · <b>ferias</b> / <b>voltar</b> · <b>teste</b> (alguém faz arte e a polícia prende) · <b>soltar</b> · <b>chuva</b> / <b>sol</b> · <b>carro</b> (dirigir pela vila; E sai) · <b>ideia</b> (tema novo) · <b>ideia [cidade]</b> · <b>video [seu tema]</b> (você manda o tema) · <b>temas</b> · <b>legenda</b>");return}
+ if(k==="ferias"){if(FERIAS()){log("César",FERIAS_MSG);return}S.ferias=Date.now();save();setAuto(false);DAILY=false;if(dialogOpen)closeDlg(true);log("César","🏖️ Férias liberadas pra toda a equipe! Ninguém trabalha até você mandar <b>voltar</b>.");renderQuest();return}
+ if(k==="voltar"||(k==="fim"&&norm(arg).includes("ferias"))){if(!FERIAS()){log("César","A equipe já tá trabalhando 💪");return}const d=Math.max(1,Math.round((Date.now()-S.ferias)/864e5));S.ferias=0;save();log("César",`☀️ Acabaram as férias (${d} dia${d>1?"s":""})! Equipe de volta ao trabalho 🎬`);renderQuest();if(!sleeping()&&todayList().length<PER_DAY)startDay();return}
  if(k==="acordar"){AWAKE=true;log("César","☕ Acordei a equipe! Hoje tem hora extra 💪");renderQuest();return}
  if(k==="dormir"){AWAKE=false;setAuto(false);log("César",isNight()?"Todo mundo pra cama 😴":"Ainda é dia, mas beleza: pausa geral ✋");return}
  if(k==="meta"){const v=Math.round(+arg);if(!(v>=1&&v<=6)){log("César",`Meta atual: <b>${PER_DAY}</b> vídeos por dia. Manda <b>meta 3</b> (de 1 a 6) pra mudar.`);return}
@@ -727,17 +733,17 @@ function runCmd(raw){const c=raw.trim();if(!c)return;log("Você",esc(c));const [
   S.done={};S.track=null;save();mark("rot");log("Rita",`Projeto <b>${esc(arg)}</b> criado! Preenche o roteiro comigo 👇`);goTalk(NPCS.find(x=>x.id==="rot"));return}
  log("César",`Não entendi "${esc(c)}". Manda <b>ajuda</b> pra ver os comandos.`)}
 document.getElementById("cmdf").addEventListener("submit",e=>{e.preventDefault();const i=document.getElementById("cmd");runCmd(i.value);i.value="";i.blur()});
-function openNpc(n){ROLE[n.id](n);if(AUTO&&n.id!=="chefe"){clearTimeout(autoT);autoT=setTimeout(()=>autoStep(n),1700)}}
+function openNpc(n){if(FERIAS()&&n.id!=="pol"){const F=["Tô de férias! 🏖️ Fala comigo quando voltar.","Férias, chefe! Hoje só água de coco 🥥","Shhh… modo férias ligado 😎","Nada de vídeo hoje, tô curtindo 🌴"];log(n.nome,F[Math.random()*F.length|0]);return}ROLE[n.id](n);if(AUTO&&n.id!=="chefe"){clearTimeout(autoT);autoT=setTimeout(()=>autoStep(n),1700)}}
 
 log("Sistema","Bem-vindo à <b>Vila César Produções</b>!");
 log("César","Aperta <b>🤖 Auto</b> (ou M) e a equipe faz o vídeo sozinha! Ou fala com a Rita (F1).");
 log("Dica","Ande com as setas/WASD ou toque no mapa. Espaço conversa.");
 checkPlace();
 window.VILA={CARS,PW,PJ,WX,P,NPCS,addWanted,get DRV(){return DRV}};
-var bootT=setTimeout(()=>{if(sleeping()){log("César",SLEEP_MSG);return}if(!dialogOpen&&!AUTO&&todayList().length<PER_DAY&&S.pausedDay!==today())startDay()},1500);
+var bootT=setTimeout(()=>{if(FERIAS()){log("César",FERIAS_MSG);return}if(sleeping()){log("César",SLEEP_MSG);return}if(!dialogOpen&&!AUTO&&todayList().length<PER_DAY&&S.pausedDay!==today())startDay()},1500);
 let wasSleeping=sleeping();
-setInterval(()=>{const zz=sleeping();if(zz!==wasSleeping){wasSleeping=zz;if(!zz){log("César","☀️ Bom dia, equipe! Bora trabalhar!");}renderQuest()}
- if(!zz&&!AUTO&&!dialogOpen&&!onBreak()&&todayList().length<PER_DAY&&!pendingTalk&&S.pausedDay!==today())startDay()},60000);
+setInterval(()=>{const zz=sleeping();if(zz!==wasSleeping){wasSleeping=zz;if(!zz){log("César",FERIAS()?"☀️ Bom dia! A equipe continua de férias 🏖️":"☀️ Bom dia, equipe! Bora trabalhar!");}renderQuest()}
+ if(!zz&&!FERIAS()&&!AUTO&&!dialogOpen&&!onBreak()&&todayList().length<PER_DAY&&!pendingTalk&&S.pausedDay!==today())startDay()},60000);
 })();
 </script>
 </body>
