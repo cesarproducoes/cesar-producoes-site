@@ -119,13 +119,14 @@ let AUTO=false,autoT=null,DAILY=false,AWAKE=false,BREAK_UNTIL=0;let PER_DAY=Math
 const isNight=()=>{const h=new Date().getHours();return h>=22||h<6};
 const sleeping=()=>isNight()&&!AWAKE;
 const onBreak=()=>performance.now()<BREAK_UNTIL;
-const FERIAS=()=>!!S.ferias;
+const FERIAS_PADRAO=true; // férias dadas pelo César em 10/12/2026; mudar pra false quando acabarem
+const FERIAS=()=>(S.ferias===undefined||S.ferias===null)?FERIAS_PADRAO:!!S.ferias;
 const FERIAS_MSG="🏖️ A equipe tá de <b>férias</b>! Quando acabar, manda <b>voltar</b>.";
 const SLEEP_MSG="Shhh… a equipe tá dormindo 😴 Volta às 6h. Se for urgente, manda <b>acordar</b>.";
 const today=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
 function todayList(){S.days=S.days||{};return S.days[today()]||(S.days[today()]=[])}
 function usedTemas(){const out=[];const D=S.days||{};Object.keys(D).sort().slice(-5).forEach(k=>D[k].forEach(p=>out.push(p.tema)));return out}
-try{const sv=JSON.parse(localStorage.getItem("vila_cesar")||"null");if(sv&&sv.proj)Object.assign(S,sv);else if(sv){if(sv.ferias)S.ferias=sv.ferias;if(sv.meta)S.meta=sv.meta}}catch(e){}
+try{const sv=JSON.parse(localStorage.getItem("vila_cesar")||"null");if(sv&&sv.proj)Object.assign(S,sv);else if(sv){if("ferias" in sv)S.ferias=sv.ferias;if(sv.meta)S.meta=sv.meta}}catch(e){}
 function save(){try{localStorage.setItem("vila_cesar",JSON.stringify(S))}catch(e){}}
 
 function buildScript(t){return [
@@ -708,7 +709,7 @@ function runCmd(raw){const c=raw.trim();if(!c)return;log("Você",esc(c));const [
  if(!["auto","hoje","ajuda","help","temas","meta","acordar","teste","soltar","chuva","sol","carro","dirigir","ferias","voltar","fim"].includes(k)&&AUTO){setAuto(false);DAILY=false;if(dialogOpen)closeDlg(true);log("César","Automático pausado: você está no comando 🎬")}
  if(k==="ajuda"||k==="help"){log("César","Comandos: <b>auto</b> (equipe faz tudo) · <b>parar</b> · <b>hoje</b> (vídeos do dia) · <b>meta 3</b> (vídeos por dia) · <b>acordar</b> / <b>dormir</b> · <b>ferias</b> / <b>voltar</b> · <b>teste</b> (alguém faz arte e a polícia prende) · <b>soltar</b> · <b>chuva</b> / <b>sol</b> · <b>carro</b> (dirigir pela vila; E sai) · <b>ideia</b> (tema novo) · <b>ideia [cidade]</b> · <b>video [seu tema]</b> (você manda o tema) · <b>temas</b> · <b>legenda</b>");return}
  if(k==="ferias"){if(FERIAS()){log("César",FERIAS_MSG);return}S.ferias=Date.now();save();setAuto(false);DAILY=false;if(dialogOpen)closeDlg(true);log("César","🏖️ Férias liberadas pra toda a equipe! Ninguém trabalha até você mandar <b>voltar</b>.");renderQuest();return}
- if(k==="voltar"||(k==="fim"&&norm(arg).includes("ferias"))){if(!FERIAS()){log("César","A equipe já tá trabalhando 💪");return}const d=Math.max(1,Math.round((Date.now()-S.ferias)/864e5));S.ferias=0;save();log("César",`☀️ Acabaram as férias (${d} dia${d>1?"s":""})! Equipe de volta ao trabalho 🎬`);renderQuest();if(!sleeping()&&todayList().length<PER_DAY)startDay();return}
+ if(k==="voltar"||(k==="fim"&&norm(arg).includes("ferias"))){if(!FERIAS()){log("César","A equipe já tá trabalhando 💪");return}const d=Math.max(1,Math.round((Date.now()-(S.ferias>1e12?S.ferias:Date.parse("2026-12-10T12:00:00-03:00")))/864e5));S.ferias=0;save();log("César",`☀️ Acabaram as férias (${d} dia${d>1?"s":""})! Equipe de volta ao trabalho 🎬`);renderQuest();if(!sleeping()&&todayList().length<PER_DAY)startDay();return}
  if(k==="acordar"){AWAKE=true;log("César","☕ Acordei a equipe! Hoje tem hora extra 💪");renderQuest();return}
  if(k==="dormir"){AWAKE=false;setAuto(false);log("César",isNight()?"Todo mundo pra cama 😴":"Ainda é dia, mas beleza: pausa geral ✋");return}
  if(k==="meta"){const v=Math.round(+arg);if(!(v>=1&&v<=6)){log("César",`Meta atual: <b>${PER_DAY}</b> vídeos por dia. Manda <b>meta 3</b> (de 1 a 6) pra mudar.`);return}
