@@ -256,7 +256,7 @@ const PLAY={
     if(!free(tx,ty,n)||dist({x:tx,y:ty},PEGA)>PEGA.r)continue;const d=dist({x:tx,y:ty},other);if(d>bd){bd=d;best=[tx,ty]}}
    if(best&&dist(n,other)<4)n.path=(nbfs(n.x,n.y,best[0],best[1])||[]).slice(0,2)}},
 };
-function playing(){return !AUTO&&!sleeping()}
+function playing(){return !AUTO&&!sleeping()&&!(typeof WX!=="undefined"&&WX.rain)}
 // ===== POLÍCIA =====
 const POL=()=>NPCS.find(x=>x.id==="pol");const wantedQ=[];
 const fmt=ms=>{const s=Math.max(0,Math.ceil(ms/1000));return Math.floor(s/60)+":"+String(s%60).padStart(2,"0")};
@@ -280,6 +280,85 @@ function ballStep(dt){if(!ballReady()){ball.t=0;return}ball.t+=dt/1.1;if(ball.t>
   const opts=Object.keys(BOLA).filter(k=>k!==kicker);ball.from=kicker;ball.to=opts[Math.random()*opts.length|0];
   if(Math.random()<.025){const n=NPCS.find(x=>x.id===kicker);infraction(n,"chutou a bola na janela da Biblioteca 💥")}}}
 function ballReady(){return NPCS.filter(n=>n.play==="bola").every(n=>{const s=BOLA[n.id];return n.x===s.x&&n.y===s.y&&!n.moving&&!n.wanted&&!n.jailUntil})}
+
+
+// ===== CARROS (viatura + carro do César) & CHUVA =====
+const drivable=(x,y)=>x>=0&&y>=0&&x<MW&&y<MH&&!solid.has(map[y][x])&&map[y][x]!=="W";
+const CARS=[
+ {id:"viat",kind:"pol",nome:"Viatura 190",x:30,y:16,dir:"left",t:0,spd:0},
+ {id:"civ",kind:"civ",nome:"Carro do César",x:19,y:15,dir:"right",t:0,spd:0},
+];
+CARS.forEach(c=>{c.px=c.x*T;c.py=c.y*T});
+let DRV=null;const PW={level:0,t:0},PJ={until:0};
+const WX={rain:false,until:0,drops:[],flash:0,lt:0};
+function carBfs(sx,sy,tx,ty,road){const q=[[sx,sy]],prev={},k=(x,y)=>x+","+y;prev[k(sx,sy)]=null;
+ while(q.length){const [x,y]=q.shift();if(x===tx&&y===ty){const out=[];let c=k(x,y);while(prev[c]){out.unshift(c.split(",").map(Number));c=prev[c]}return out}
+  for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const nx=x+dx,ny=y+dy;if(prev[k(nx,ny)]!==undefined||!drivable(nx,ny))continue;if(road&&map[ny][nx]!=="P")continue;
+   if(CARS.some(c=>c.kind==="civ"&&c!==DRV&&c.x===nx&&c.y===ny))continue;prev[k(nx,ny)]=k(x,y);q.push([nx,ny])}
+  if(q.length>5000)break}return null}
+const ROADS=[];for(let y=0;y<MH;y++)for(let x=0;x<MW;x++)if(map[y][x]==="P")ROADS.push([x,y]);
+function me(){return DRV?{x:DRV.x,y:DRV.y,px:DRV.px,py:DRV.py}:{x:P.x,y:P.y,px:P.px,py:P.py}}
+function addWanted(why){if(PJ.until)return;PW.level=Math.min(3,PW.level+1);PW.t=0;log("🚨 Viatura 190",`Você ${why}! ${"★".repeat(PW.level)} Tá sendo procurado!`)}
+function arrestPlayer(){if(DRV)exitCar(true);const spot=CELL.find(([x,y])=>!NPCS.some(n=>n.x===x&&n.y===y))||CELL[0];
+ P.x=P.tx=spot[0];P.y=P.ty=spot[1];P.px=P.x*T;P.py=P.y*T;P.moving=false;P.dir="down";path=null;pendingTalk=null;
+ PJ.until=Date.now()+120000;PW.level=0;log("🚨 Viatura 190","Perdeu, playboy! Você foi preso por 2 minutos ⛓ (manda <b>soltar</b> se quiser sair antes)");checkPlace()}
+function releasePlayer(){PJ.until=0;P.x=P.tx=GATE.x;P.y=P.ty=GATE.y;P.px=P.x*T;P.py=P.y*T;log("🚨 Polícia","Você foi solto. Dirige direito, hein! 😅");checkPlace()}
+function enterCar(c){DRV=c;c.spd=0;path=null;pendingTalk=null;P.moving=false;log("César","🚗 Entrou no carro! Setas/WASD pra dirigir, <b>E</b> (ou A) pra sair. Cuidado com as flores e com a viatura 😎")}
+function exitCar(silent){const c=DRV;if(!c)return;c.x=Math.round(c.px/T);c.y=Math.round(c.py/T);c.px=c.x*T;c.py=c.y*T;c.spd=0;DRV=null;
+ const opts=[[0,1],[0,-1],[-1,0],[1,0],[1,1],[-1,1],[1,-1],[-1,-1]];for(const [dx,dy] of opts){const x=c.x+dx,y=c.y+dy;if(!blocked(x,y)){P.x=P.tx=x;P.y=P.ty=y;break}}
+ P.px=P.x*T;P.py=P.y*T;P.moving=false;if(!silent)log("César","Estacionou o carro 🅿️")}
+function okRect(x,y){for(const [a,b] of [[2,3],[13,3],[2,13],[13,13]]){const tx=Math.floor((x+a)/T),ty=Math.floor((y+b)/T);if(!drivable(tx,ty))return false;if(CELL.some(([cx2,cy2])=>cx2===tx&&cy2===ty))return false}return true}
+function carCtl(dt){ // true = jogador ocupado (dirigindo ou preso)
+ if(PJ.until){if(Date.now()>=PJ.until)releasePlayer();return true}
+ if(!DRV)return false;const c=DRV;if(dialogOpen){c.spd=0;return true}
+ let ix=0,iy=0;if(keys["arrowup"]||keys["w"]||padDir.up)iy=-1;else if(keys["arrowdown"]||keys["s"]||padDir.down)iy=1;else if(keys["arrowleft"]||keys["a"]||padDir.left)ix=-1;else if(keys["arrowright"]||keys["d"]||padDir.right)ix=1;
+ if(ix||iy){const nd=ix>0?"right":ix<0?"left":iy>0?"down":"up";if(nd!==c.dir){const opp={up:"down",down:"up",left:"right",right:"left"}[c.dir]===nd;c.spd=opp?0:c.spd*.6;c.dir=nd}c.spd=Math.min(130,c.spd+200*dt)}
+ else c.spd=Math.max(0,c.spd-260*dt);
+ const v={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]}[c.dir];
+ // alinha no eixo perpendicular pra facilitar curva
+ if(v[0])c.py+=(Math.round(c.py/T)*T-c.py)*Math.min(1,8*dt);else c.px+=(Math.round(c.px/T)*T-c.px)*Math.min(1,8*dt);
+ const nx=c.px+v[0]*c.spd*dt,ny=c.py+v[1]*c.spd*dt;
+ if(okRect(nx,ny)){c.px=nx;c.py=ny}else{if(c.spd>95)log("César","💥 Bateu! Calma no volante kkk");c.spd=0}
+ const ox=c.x,oy=c.y;c.x=Math.round(c.px/T);c.y=Math.round(c.py/T);P.x=P.tx=c.x;P.y=P.ty=c.y;P.px=c.px;P.py=c.py;P.dir=c.dir;
+ if(ox!==c.x||oy!==c.y){checkPlace();if(map[c.y][c.x]==="f"&&c.spd>25)addWanted("passou de carro em cima das flores 🌷")}
+ const now=Date.now();NPCS.forEach(n=>{if(c.spd>45&&Math.abs(n.px-c.px)<11&&Math.abs(n.py-c.py)<11&&(!n.hitT||now-n.hitT>4000)){n.hitT=now;n.tag=performance.now();
+   log(n.nome,"Ei! Quase me atropela! 😠");c.spd=0;if(n.id==="pol")addWanted("quase atropelou o Sgt. Lima");else addWanted(`quase atropelou ${n.nome}`)}});
+ return true}
+function stepCars(dt){const V=CARS[0];const m0=me();V.t-=dt;
+ if(PW.level&&!PJ.until){const d=Math.hypot(V.px-m0.px,V.py-m0.py);if(d<13){arrestPlayer();return}
+  if(d>10*T){PW.t+=dt;if(PW.t>9){PW.level--;PW.t=0;if(!PW.level)log("🚨 Viatura 190","Perdemos ele de vista… 😤 (você despistou a polícia 😎)")}}else PW.t=0}
+ V.siren=PW.level>0||NPCS.some(n=>n.wanted);
+ if(V.moving){const sp=(PW.level?92:42)*dt;const gx=V.x*T,gy=V.y*T;V.px+=Math.sign(gx-V.px)*Math.min(sp,Math.abs(gx-V.px));V.py+=Math.sign(gy-V.py)*Math.min(sp,Math.abs(gy-V.py));if(V.px===gx&&V.py===gy)V.moving=false;return}
+ if(PW.level&&!PJ.until){if(V.t<=0){V.t=.3;V.path=(carBfs(V.x,V.y,m0.x,m0.y,false)||[]).slice(0,4)}}
+ else if(!V.path||!V.path.length){if(V.t<=0){V.t=1+Math.random()*2;const r=ROADS[Math.random()*ROADS.length|0];V.path=carBfs(V.x,V.y,r[0],r[1],true)}return}
+ if(V.path&&V.path.length){const [nx,ny]=V.path[0];
+  const occ=NPCS.some(n=>n.x===nx&&n.y===ny)||(!PW.level&&P.x===nx&&P.y===ny&&!DRV)||CARS.some(c=>c!==V&&c.x===nx&&c.y===ny);
+  if(occ&&!PW.level){V.wait=(V.wait||0)+dt;if(V.wait>2.5){V.path=null;V.wait=0}return}V.wait=0;V.path.shift();
+  V.dir=nx>V.x?"right":nx<V.x?"left":ny>V.y?"down":"up";V.x=nx;V.y=ny;V.moving=true}}
+function drawCar(c,tm){const x=Math.round(c.px),y=Math.round(c.py),H=c.dir==="left"||c.dir==="right";const pol=c.kind==="pol";
+ const body=pol?"#f4f4f4":"#e5733b",dark=pol?"#1d2433":"#a5481f",win="#8cc6ea";
+ cx.fillStyle="rgba(0,0,0,.25)";cx.fillRect(x+2,y+(H?11:13),12,3);
+ cx.fillStyle="#111";if(H){cx.fillRect(x+2,y+2,3,2);cx.fillRect(x+11,y+2,3,2);cx.fillRect(x+2,y+12,3,2);cx.fillRect(x+11,y+12,3,2)}else{cx.fillRect(x+2,y+2,2,3);cx.fillRect(x+12,y+2,2,3);cx.fillRect(x+2,y+11,2,3);cx.fillRect(x+12,y+11,2,3)}
+ if(H){cx.fillStyle=body;cx.fillRect(x+1,y+3,14,10);cx.fillStyle=dark;const f=c.dir==="right";cx.fillRect(f?x+11:x+1,y+3,4,10);if(pol)cx.fillRect(f?x+1:x+12,y+3,3,10);
+  cx.fillStyle=win;cx.fillRect(f?x+9:x+5,y+4,2,8);cx.fillRect(f?x+5:x+9,y+5,1,6);
+  cx.fillStyle="#ffe58a";cx.fillRect(f?x+15:x,y+4,1,2);cx.fillRect(f?x+15:x,y+10,1,2)}
+ else{cx.fillStyle=body;cx.fillRect(x+3,y+1,10,14);cx.fillStyle=dark;const f=c.dir==="down";cx.fillRect(x+3,f?y+11:y+1,10,4);if(pol)cx.fillRect(x+3,f?y+1:y+12,10,3);
+  cx.fillStyle=win;cx.fillRect(x+4,f?y+9:y+5,8,2);cx.fillRect(x+5,f?y+5:y+9,6,1);
+  cx.fillStyle="#ffe58a";cx.fillRect(x+4,f?y+15:y,2,1);cx.fillRect(x+10,f?y+15:y,2,1)}
+ if(pol){const on=c.siren?Math.floor(tm*8)%2:2;cx.fillStyle=on===1?"#ff3b3b":on===0?"#ff9a9a":"#b33";cx.fillRect(x+5,y+7,3,2);cx.fillStyle=on===0?"#3b7bff":on===1?"#9abfff":"#335";cx.fillRect(x+8,y+7,3,2);
+  if(c.siren){cx.fillStyle=on?"rgba(255,59,59,.18)":"rgba(59,123,255,.18)";cx.beginPath();cx.arc(x+8,y+8,14,0,7);cx.fill()}}
+ if(sleeping()||WX.rain){const v={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]}[c.dir];const g=cx.createRadialGradient(x+8+v[0]*14,y+8+v[1]*14,1,x+8+v[0]*14,y+8+v[1]*14,14);
+  g.addColorStop(0,"rgba(255,240,170,.35)");g.addColorStop(1,"rgba(255,240,170,0)");cx.fillStyle=g;cx.fillRect(x-14,y-14,44,44)}}
+function startRain(sec,silent){WX.rain=true;WX.until=Date.now()+sec*1000;if(!silent)log("☁️ Tempo","Começou a chover na vila! 🌧️ A equipe correu pra dentro.")}
+function stopRain(silent){WX.rain=false;WX.until=0;if(!silent)log("☀️ Tempo","Parou a chuva. Saiu o sol! ☀️")}
+setInterval(()=>{if(WX.rain&&Date.now()>WX.until)stopRain();else if(!WX.rain&&Math.random()<.18)startRain(90+Math.random()*150)},60000);
+function drawRain(dt){if(!WX.rain)return;cx.fillStyle="rgba(28,40,64,.28)";cx.fillRect(cam.x,cam.y,VW,VH);
+ const want=Math.round(VW*VH/260);while(WX.drops.length<want)WX.drops.push({x:Math.random()*VW,y:Math.random()*VH,l:5+Math.random()*5,s:220+Math.random()*120});
+ cx.strokeStyle="rgba(210,228,255,.75)";cx.lineWidth=.9;cx.beginPath();
+ WX.drops.forEach(d=>{d.y+=d.s*dt;d.x-=d.s*.22*dt;if(d.y>VH){d.y=-10;d.x=Math.random()*(VW+40)}if(d.x<-10)d.x+=VW+20;
+  const X=cam.x+d.x,Y=cam.y+d.y;cx.moveTo(X,Y);cx.lineTo(X+d.l*.22,Y-d.l)});cx.stroke();
+ cx.fillStyle="rgba(210,230,255,.5)";for(let i=0;i<14;i++){const X=cam.x+Math.random()*VW,Y=cam.y+Math.random()*VH;cx.fillRect(X,Y,2,1)}
+ if(WX.flash>0){cx.fillStyle=`rgba(255,255,255,${WX.flash})`;cx.fillRect(cam.x,cam.y,VW,VH);WX.flash-=dt*2.5}else if(Math.random()<.0015)WX.flash=.55}
 
 // jogador
 const P={x:21,y:19,px:21*T,py:19*T,dir:"up",moving:false,tx:21,ty:19,frame:0,anim:0,c:{hair:"#5a3a22",skin:"#b97a52",shirt:"#f7f7f7",pants:"#3355aa"}};
@@ -356,11 +435,13 @@ cv.addEventListener("pointerdown",e=>{if(dialogOpen)return;const r=cv.getBoundin
  const n=NPCS.find(n=>Math.abs(n.px+6-wx)<10&&Math.abs(n.py+8-wy)<12);
  if(n){goTalk(n);return}
  const sg=SIGNS.find(s=>s.x===tx&&s.y===ty);if(sg&&near(tx,ty)){say("Placa",sg.txt);return}
+ if(DRV||PJ.until)return;if(dist(CARS[1],{x:tx,y:ty})===0&&near(tx,ty)){enterCar(CARS[1]);return}
  path=bfs(P.x,P.y,tx,ty)});
 
 let PB=false;
 function nbfs(...a){PB=true;try{return bfs(...a)}finally{PB=false}}
 function blocked(x,y,ignore){if(x<0||y<0||x>=MW||y>=MH)return true;if(PB&&((x===P.x&&y===P.y)||(x===P.tx&&y===P.ty)))return true;if(solid.has(map[y][x]))return true;
+ if(typeof CARS!=="undefined"&&CARS.some(c=>c.kind==="civ"&&c!==DRV&&c.x===x&&c.y===y))return true;
  return NPCS.some(n=>n!==ignore&&n.x===x&&n.y===y)}
 function bfs(sx,sy,tx,ty,adj){const q=[[sx,sy]],prev={},k=(x,y)=>x+","+y;prev[k(sx,sy)]=null;
  while(q.length){const [x,y]=q.shift();
@@ -373,7 +454,9 @@ function goTalk(n){if(dialogOpen)return;if(Math.abs(n.x-P.x)+Math.abs(n.y-P.y)==
  const pth=bfs(P.x,P.y,n.x,n.y,true);if(pth){path=pth;pendingTalk=n;n.tries=0}}
 function face(n){const dx=n.x-P.x,dy=n.y-P.y;P.dir=dx>0?"right":dx<0?"left":dy>0?"down":"up";n.dir=dx>0?"left":dx<0?"right":dy>0?"up":"down"}
 function near(x,y){return Math.abs(x-P.x)+Math.abs(y-P.y)<=1}
-function interact(){const d={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]}[P.dir];const fx=P.x+d[0],fy=P.y+d[1];
+function interact(){if(PJ.until){log("🚨 Polícia","Tá preso, parceiro ⛓ Espera o tempo ou manda <b>soltar</b>.");return}if(DRV){exitCar();return}
+ {const c=CARS[1];if(dist(c,P)<=1){enterCar(c);return}}
+ const d={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]}[P.dir];const fx=P.x+d[0],fy=P.y+d[1];
  const n=NPCS.find(n=>n.x===fx&&n.y===fy);if(n){face(n);openNpc(n);return}
  const sg=SIGNS.find(s=>s.x===fx&&s.y===fy);if(sg){say("Placa",sg.txt);return}
  if(map[fy]&&map[fy][fx]==="B"){say("Caixa de correio","Projetos do César Produções: "+(S.proj?`"${S.proj.tema}" em andamento.`:"nenhum ainda. Fale com a Rita!"));return}
@@ -381,6 +464,8 @@ function interact(){const d={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]}[P.dir
 
 const cam={x:0,y:0};
 function step(dt){
+ stepCars(dt);
+ if(!carCtl(dt)){
  // input
  let dx=0,dy=0;
  if(keys["arrowup"]||keys["w"]||padDir.up)dy=-1;else if(keys["arrowdown"]||keys["s"]||padDir.down)dy=1;else if(keys["arrowleft"]||keys["a"]||padDir.left)dx=-1;else if(keys["arrowright"]||keys["d"]||padDir.right)dx=1;
@@ -398,6 +483,7 @@ function step(dt){
   P.px+=Math.sign(gx-P.px)*Math.min(sp,Math.abs(gx-P.px));P.py+=Math.sign(gy-P.py)*Math.min(sp,Math.abs(gy-P.py));
   P.anim+=dt;P.frame=(Math.floor(P.anim*7)%2)+1;
   if(P.px===gx&&P.py===gy){P.x=P.tx;P.y=P.ty;P.moving=false;P.frame=0;checkPlace()}}
+ }
  // NPCs: trabalham, brincam ou dormem
  const play=playing();
  NPCS.forEach(n=>{n.t-=dt;
@@ -425,9 +511,9 @@ function draw(){
  cx.setTransform(1,0,0,1,0,0);cx.fillStyle="#2f7a3d";cx.fillRect(0,0,cv.width,cv.height);
  cx.setTransform(SC,0,0,SC,-Math.round(cam.x*SC),-Math.round(cam.y*SC));
  cx.drawImage(mc,0,0);
- const ents=[...NPCS.map(n=>({e:n,npc:true})),{e:P}].sort((a,b)=>a.e.py-b.e.py);
+ const ents=[...NPCS.map(n=>({e:n,npc:true})),...(DRV?[]:[{e:P}]),...CARS.map(c=>({e:c,car:true}))].sort((a,b)=>a.e.py-b.e.py);
  const tm=performance.now()/1000;
- ents.forEach(({e,npc})=>{const ox=Math.round(e.px+2),oy=Math.round(e.py-1);
+ ents.forEach(({e,npc,car})=>{if(car){drawCar(e,tm);return}const ox=Math.round(e.px+2),oy=Math.round(e.py-1);
   cx.fillStyle="rgba(0,0,0,.2)";cx.beginPath();cx.ellipse(ox+6,oy+16,5,2,0,0,7);cx.fill();
   let hop=0;const pl=npc&&playing()&&!e.moving;
   if(pl&&e.play==="corda"&&dist(e,e.home)===0){const ph=(tm*1.6)%1;hop=Math.max(0,Math.sin(ph*Math.PI*2))*4;
@@ -445,6 +531,7 @@ function draw(){
   cx.fillStyle="rgba(0,0,0,.2)";cx.beginPath();cx.ellipse(bx,gy+16,3,1.2,0,0,7);cx.fill();
   cx.fillStyle="#fff";cx.beginPath();cx.arc(bx,by,2.6,0,7);cx.fill();cx.fillStyle="#222";cx.fillRect(Math.round(bx)-1,Math.round(by)-1,2,2)}
  {const jx=38*T,jy=20*T-6;cx.fillStyle="rgba(40,44,54,.9)";for(let i=1;i<2*T;i+=4)cx.fillRect(jx+i,jy,1,2*T+6);cx.fillRect(jx,jy,2*T,2);cx.fillRect(jx,jy+T+2,2*T,1)}
+ drawRain(Math.min(.05,tm-(WX.lt||tm)));WX.lt=tm;
  // ---- noite / descanso ----
  const zz=sleeping(),cf=onBreak();
  if(zz){cx.fillStyle="rgba(12,18,48,.5)";cx.fillRect(cam.x,cam.y,VW,VH)}
@@ -455,12 +542,15 @@ function draw(){
  cx.setTransform(1,0,0,1,0,0);const dpr=devicePixelRatio||1;
  const sx=wx=>Math.round((wx-cam.x)*SC),sy=wy=>Math.round((wy-cam.y)*SC);
  BUILD.forEach(b=>{pill(b.nome,sx(b.x*T+40),sy(b.y*T)-4*dpr,b.roof,"#fff",13*dpr,true)});
- ents.forEach(({e,npc})=>{const X=sx(e.px+8),Y=sy(e.py-12);
+ ents.forEach(({e,npc,car})=>{const X=sx(e.px+8),Y=sy(e.py-12);
+  if(car){if(e.kind==="pol")pill(e.siren?"🚨 Viatura 190":"Viatura 190",X,Y+2*dpr,"#1f3b73","#fff",10.5*dpr,false);else if(e===DRV)pill("Você 🚗",X,Y,"#ffcc33","#2b1d16",12*dpr,false);else pill("🚗 Carro (E)",X,Y+2*dpr,"#e5733b","#fff",10*dpr,false);return}
   if(npc){pill(e.nome,X,Y,e.c.shirt,"#fff",12*dpr,false);
    if(e.jailUntil)pill("⛓ preso "+fmt(e.jailUntil-Date.now()),X,Y+15*dpr,"#b3261e","#fff",10*dpr,false);
    else if(e.wanted)pill("🚨 procurado",X,Y+15*dpr,"#e0b23a","#2b1d16",10*dpr,false);
    else{const r=e.cargo.split(" · ")[0];pill(r,X,Y+15*dpr,"rgba(15,20,32,.82)","#ffe2a8",9.5*dpr,false)}}
-  else pill("Você",X,Y,"#ffcc33","#2b1d16",12*dpr,false)});
+  else{pill("Você",X,Y,"#ffcc33","#2b1d16",12*dpr,false);if(PJ.until)pill("⛓ preso "+fmt(PJ.until-Date.now()),X,Y+15*dpr,"#b3261e","#fff",10*dpr,false)}});
+ if(PW.level){const t="★".repeat(PW.level)+"☆".repeat(3-PW.level)+"  PROCURADO";pill(t,cv.width/2,96*dpr,Math.floor(tm*4)%2?"#b3261e":"#1f3b73","#ffe14d",15*dpr,true)}
+ if(WX.rain)pill("🌧️ Chovendo",cv.width/2,(PW.level?126:96)*dpr,"rgba(15,20,32,.82)","#cfe3ff",11*dpr,false);
 }
 function rr2(x,y,w,h,r){cx.beginPath();cx.moveTo(x+r,y);cx.arcTo(x+w,y,x+w,y+h,r);cx.arcTo(x+w,y+h,x,y+h,r);cx.arcTo(x,y+h,x,y,r);cx.arcTo(x,y,x+w,y,r);cx.closePath()}
 function pill(txt,x,y,bg,fg,fs,sign){cx.font=`700 ${fs}px "Trebuchet MS","Segoe UI",Verdana,sans-serif`;cx.textAlign="center";cx.textBaseline="middle";
@@ -611,15 +701,18 @@ function startDay(){if(todayList().length>=PER_DAY)return openDay();DAILY=true;l
 const norm=x=>x.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
 function runCmd(raw){const c=raw.trim();if(!c)return;log("Você",esc(c));const [w,...rest]=c.split(/\s+/);const arg=rest.join(" ");const k=norm(w).replace(/^\//,"");
  if(typeof bootT!=="undefined")clearTimeout(bootT);
- if(!["auto","hoje","ajuda","help","temas","meta","acordar","teste","soltar"].includes(k)&&AUTO){setAuto(false);DAILY=false;if(dialogOpen)closeDlg(true);log("César","Automático pausado: você está no comando 🎬")}
- if(k==="ajuda"||k==="help"){log("César","Comandos: <b>auto</b> (equipe faz tudo) · <b>parar</b> · <b>hoje</b> (vídeos do dia) · <b>meta 3</b> (vídeos por dia) · <b>acordar</b> / <b>dormir</b> · <b>teste</b> (alguém faz arte e a polícia prende) · <b>soltar</b> · <b>ideia</b> (tema novo) · <b>ideia [cidade]</b> · <b>video [seu tema]</b> (você manda o tema) · <b>temas</b> · <b>legenda</b>");return}
+ if(!["auto","hoje","ajuda","help","temas","meta","acordar","teste","soltar","chuva","sol","carro","dirigir"].includes(k)&&AUTO){setAuto(false);DAILY=false;if(dialogOpen)closeDlg(true);log("César","Automático pausado: você está no comando 🎬")}
+ if(k==="ajuda"||k==="help"){log("César","Comandos: <b>auto</b> (equipe faz tudo) · <b>parar</b> · <b>hoje</b> (vídeos do dia) · <b>meta 3</b> (vídeos por dia) · <b>acordar</b> / <b>dormir</b> · <b>teste</b> (alguém faz arte e a polícia prende) · <b>soltar</b> · <b>chuva</b> / <b>sol</b> · <b>carro</b> (dirigir pela vila; E sai) · <b>ideia</b> (tema novo) · <b>ideia [cidade]</b> · <b>video [seu tema]</b> (você manda o tema) · <b>temas</b> · <b>legenda</b>");return}
  if(k==="acordar"){AWAKE=true;log("César","☕ Acordei a equipe! Hoje tem hora extra 💪");renderQuest();return}
  if(k==="dormir"){AWAKE=false;setAuto(false);log("César",isNight()?"Todo mundo pra cama 😴":"Ainda é dia, mas beleza: pausa geral ✋");return}
  if(k==="meta"){const v=Math.round(+arg);if(!(v>=1&&v<=6)){log("César",`Meta atual: <b>${PER_DAY}</b> vídeos por dia. Manda <b>meta 3</b> (de 1 a 6) pra mudar.`);return}
   PER_DAY=v;S.meta=v;save();renderQuest();log("César",`Nova meta: <b>${v}</b> vídeos por dia 🎯`);if(!sleeping()&&todayList().length<PER_DAY&&!AUTO)startDay();return}
  if(k==="teste"){const pool=NPCS.filter(x=>x.id!=="pol"&&!x.wanted&&!x.jailUntil);const n=pool[Math.random()*pool.length|0];if(!n){log("🚨 Polícia","Todo mundo já tá preso 😂");return}
   infraction(n,"furou a fila do café ☕ (teste)");if(!dialogOpen){const pl=POL();pl.t=0}return}
- if(k==="soltar"){NPCS.forEach(x=>{if(x.jailUntil)x.jailUntil=1;x.wanted=false});wantedQ.length=0;const pl=POL();pl.target=null;pl.siren=false;log("🚨 Polícia","Todo mundo solto! 🕊️");return}
+ if(k==="chuva"){startRain(180);return}
+ if(k==="sol"){stopRain();return}
+ if(k==="carro"||k==="dirigir"){if(DRV){exitCar();return}if(PJ.until){log("🚨 Polícia","Preso não dirige ⛓");return}const c=CARS[1];if(dist(c,P)<=1){enterCar(c);return}const pth=bfs(P.x,P.y,c.x,c.y,true);if(pth){path=pth;pendingTalk=null;log("César","Indo pro carro 🚗 Chegando lá, aperta <b>E</b> (ou A).")}return}
+ if(k==="soltar"){if(PJ.until){PJ.until=1}PW.level=0;NPCS.forEach(x=>{if(x.jailUntil)x.jailUntil=1;x.wanted=false});wantedQ.length=0;const pl=POL();pl.target=null;pl.siren=false;log("🚨 Polícia","Todo mundo solto! 🕊️");return}
  if(k==="auto"){setAuto(true);return}
  if(k==="parar"||k==="stop"){setAuto(false);DAILY=false;S.pausedDay=today();save();log("César","Parei o automático ✋ (volta quando você mandar <b>auto</b>)");return}
  if(k==="hoje"){openDay();return}
@@ -640,6 +733,7 @@ log("Sistema","Bem-vindo à <b>Vila César Produções</b>!");
 log("César","Aperta <b>🤖 Auto</b> (ou M) e a equipe faz o vídeo sozinha! Ou fala com a Rita (F1).");
 log("Dica","Ande com as setas/WASD ou toque no mapa. Espaço conversa.");
 checkPlace();
+window.VILA={CARS,PW,PJ,WX,P,NPCS,addWanted,get DRV(){return DRV}};
 var bootT=setTimeout(()=>{if(sleeping()){log("César",SLEEP_MSG);return}if(!dialogOpen&&!AUTO&&todayList().length<PER_DAY&&S.pausedDay!==today())startDay()},1500);
 let wasSleeping=sleeping();
 setInterval(()=>{const zz=sleeping();if(zz!==wasSleeping){wasSleeping=zz;if(!zz){log("César","☀️ Bom dia, equipe! Bora trabalhar!");}renderQuest()}
